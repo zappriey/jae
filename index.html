@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Year 6 English Interactive Notes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0fdf4;
+            background-image: radial-gradient(#bbf7d0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Flip Card CSS */
+        .flip-card {
+            perspective: 1000px;
+            cursor: pointer;
+            height: 250px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+        .flip-card-front {
+            background-color: white;
+            border: 2px solid #e2e8f0;
+        }
+        .flip-card-back {
+            background-color: #4f46e5;
+            color: white;
+            transform: rotateY(180deg);
+        }
+
+        /* Smooth Accordion */
+        .accordion-content {
+            transition: max-height 0.3s ease-out, padding 0.3s ease;
+            max-height: 0;
+            overflow: hidden;
+        }
+        .accordion-content.open {
+            max-height: 800px; /* Arbitrary large max-height */
+        }
+
+        /* Chat Bubble & Image CSS */
+        .chat-bubble-left { border-radius: 1rem 1rem 1rem 0; }
+        .chat-bubble-right { border-radius: 1rem 1rem 0 1rem; }
+        .card-img-overlay {
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.3));
+        }
+        .mini-quiz-input:focus { transform: scale(1.02); }
+
+        /* Quiz Game CSS */
+        .bounce-in { animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        @keyframes bounceIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .shake { animation: shake 0.4s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+        .option-btn { transition: all 0.2s ease; }
+        .option-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .confetti {
+            position: fixed;
+            width: 10px; height: 10px;
+            background-color: #f00;
+            animation: fall 3s linear infinite;
+            z-index: 50;
+        }
+        @keyframes fall { to { transform: translateY(100vh) rotate(360deg); } }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-emerald-400 to-teal-500 p-8 text-center text-white relative overflow-hidden">
+            <img src="https://api.dicebear.com/7.x/fun-emoji/svg?seed=Guru" alt="Teacher Image" class="w-24 h-24 mx-auto mb-4 bg-white rounded-full border-4 border-emerald-200 shadow-lg hover:scale-110 transition-transform cursor-pointer" title="Hi! I'm your teacher. Let's learn!">
+            <h1 class="text-4xl md:text-5xl font-bold mb-3"><i class="fas fa-book-open mr-3"></i>Year 6 Interactive Notes</h1>
+            <p class="text-lg md:text-xl opacity-90">Click, Explore, & Test Your Knowledge!</p>
+            
+            <!-- Decorative shapes -->
+            <div class="absolute top-0 left-0 w-32 h-32 bg-white opacity-10 rounded-full -translate-x-10 -translate-y-10"></div>
+            <div class="absolute bottom-0 right-0 w-40 h-40 bg-white opacity-10 rounded-full translate-x-10 translate-y-10"></div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap justify-center gap-2 p-4 bg-gray-50 border-b">
+            <button id="btn-grammar" onclick="showTab('grammar')" class="tab-btn px-6 py-3 rounded-full font-bold transition-colors bg-teal-600 text-white shadow-md">
+                <i class="fas fa-spell-check mr-2"></i> Grammar
+            </button>
+            <button id="btn-vocab" onclick="showTab('vocab')" class="tab-btn px-6 py-3 rounded-full font-bold transition-colors bg-white text-teal-600 hover:bg-teal-50 border border-teal-200">
+                <i class="fas fa-language mr-2"></i> Vocabulary
+            </button>
+            <button id="btn-functions" onclick="showTab('functions')" class="tab-btn px-6 py-3 rounded-full font-bold transition-colors bg-white text-teal-600 hover:bg-teal-50 border border-teal-200">
+                <i class="fas fa-comments mr-2"></i> Language Functions
+            </button>
+            <button id="btn-quiz-game" onclick="showTab('quiz-game')" class="tab-btn px-6 py-3 rounded-full font-bold transition-colors bg-white text-indigo-600 hover:bg-indigo-50 border border-indigo-200">
+                <i class="fas fa-gamepad mr-2"></i> Quiz Game
+            </button>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="p-6 md:p-8 min-h-[500px]">
+
+            <!-- 1. GRAMMAR TAB -->
+            <div id="grammar" class="tab-content space-y-4">
+                <h2 class="text-2xl font-bold text-teal-800 mb-6 border-b-2 border-teal-100 pb-2">Grammar Rules & Examples</h2>
+                <p class="text-gray-500 mb-4 text-sm"><i class="fas fa-info-circle mr-1"></i> Click on the boxes below to view examples and rules.</p>
+
+                <!-- Accordion Item 1 -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <button onclick="toggleAccordion('g1')" class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 flex justify-between items-center font-bold text-lg focus:outline-none">
+                        <span class="flex items-center"><img src="https://api.dicebear.com/7.x/bottts/svg?seed=Robot1" alt="Robot Image" class="w-8 h-8 mr-3 bg-blue-100 rounded-full"> Past Continuous with Past Simple</span>
+                        <i id="icon-g1" class="fas fa-chevron-down transition-transform text-gray-400"></i>
+                    </button>
+                    <div id="acc-g1" class="accordion-content bg-white">
+                        <div class="p-5 border-t border-gray-100">
+                            <p class="text-gray-600 mb-3">Used when an action was happening <em>(past continuous)</em> and was suddenly interrupted by another action <em>(past simple)</em>.</p>
+                            <div class="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-400 font-medium mb-4">
+                                Example: He <span class="text-blue-600 font-bold">was feeding</span> the elephant when it <span class="text-red-500 font-bold">escaped</span>.
+                            </div>
+                            <!-- Mini Quiz -->
+                            <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-2"><i class="fas fa-gamepad text-blue-500 mr-2"></i> Test Yourself!</h4>
+                                <p class="text-sm text-gray-600 mb-2">They were walking home when it suddenly <input type="text" id="quiz-1" class="mini-quiz-input border-2 border-gray-300 rounded px-2 py-1 w-24 outline-none focus:border-blue-500" placeholder="rain...">.</p>
+                                <button onclick="checkQuiz('quiz-1', 'rained')" class="bg-blue-500 text-white px-4 py-1 rounded shadow hover:bg-blue-600 text-sm font-bold">Check</button>
+                                <span id="feedback-quiz-1" class="ml-3 text-sm font-bold"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 2 -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <button onclick="toggleAccordion('g2')" class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 flex justify-between items-center font-bold text-lg focus:outline-none">
+                        <span class="flex items-center"><img src="https://api.dicebear.com/7.x/bottts/svg?seed=Robot2" alt="Robot Image" class="w-8 h-8 mr-3 bg-purple-100 rounded-full"> Used to</span>
+                        <i id="icon-g2" class="fas fa-chevron-down transition-transform text-gray-400"></i>
+                    </button>
+                    <div id="acc-g2" class="accordion-content bg-white">
+                        <div class="p-5 border-t border-gray-100">
+                            <p class="text-gray-600 mb-3">Used to describe past habits or states that are no longer true now.</p>
+                            <div class="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-400 font-medium mb-4">
+                                Example: He <span class="text-purple-600 font-bold">used to be</span> an actor. (He is not an actor anymore)
+                            </div>
+                            <!-- Mini Quiz -->
+                            <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-2"><i class="fas fa-gamepad text-purple-500 mr-2"></i> Test Yourself!</h4>
+                                <p class="text-sm text-gray-600 mb-2">I <input type="text" id="quiz-2" class="mini-quiz-input border-2 border-gray-300 rounded px-2 py-1 w-28 outline-none focus:border-purple-500" placeholder="..."> to like vegetables, but now I do.</p>
+                                <button onclick="checkQuiz('quiz-2', 'didn\'t use')" class="bg-purple-500 text-white px-4 py-1 rounded shadow hover:bg-purple-600 text-sm font-bold">Check</button>
+                                <span id="feedback-quiz-2" class="ml-3 text-sm font-bold"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 3 -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <button onclick="toggleAccordion('g3')" class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 flex justify-between items-center font-bold text-lg focus:outline-none">
+                        <span class="flex items-center"><img src="https://api.dicebear.com/7.x/bottts/svg?seed=Robot3" alt="Robot Image" class="w-8 h-8 mr-3 bg-green-100 rounded-full"> Passive Voice</span>
+                        <i id="icon-g3" class="fas fa-chevron-down transition-transform text-gray-400"></i>
+                    </button>
+                    <div id="acc-g3" class="accordion-content bg-white">
+                        <div class="p-5 border-t border-gray-100">
+                            <p class="text-gray-600 mb-3">Used when the focus is on the <strong>action</strong> or the <strong>object</strong>, rather than who did the action.</p>
+                            <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-400 font-medium mb-4">
+                                Active: People grow cotton in India.<br>
+                                Passive: Cotton <span class="text-green-600 font-bold">is grown</span> in India.
+                            </div>
+                             <!-- Mini Quiz -->
+                             <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-2"><i class="fas fa-gamepad text-green-500 mr-2"></i> Test Yourself!</h4>
+                                <p class="text-sm text-gray-600 mb-2">Change to Passive: Someone broke the window. ➔ The window was <input type="text" id="quiz-3" class="mini-quiz-input border-2 border-gray-300 rounded px-2 py-1 w-24 outline-none focus:border-green-500" placeholder="...">.</p>
+                                <button onclick="checkQuiz('quiz-3', 'broken')" class="bg-green-500 text-white px-4 py-1 rounded shadow hover:bg-green-600 text-sm font-bold">Check</button>
+                                <span id="feedback-quiz-3" class="ml-3 text-sm font-bold"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 4 -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <button onclick="toggleAccordion('g4')" class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 flex justify-between items-center font-bold text-lg focus:outline-none">
+                        <span class="flex items-center"><img src="https://api.dicebear.com/7.x/bottts/svg?seed=Robot4" alt="Robot Image" class="w-8 h-8 mr-3 bg-red-100 rounded-full"> Modal Verbs</span>
+                        <i id="icon-g4" class="fas fa-chevron-down transition-transform text-gray-400"></i>
+                    </button>
+                    <div id="acc-g4" class="accordion-content bg-white">
+                        <div class="p-5 border-t border-gray-100 flex flex-col gap-3">
+                            <div class="bg-yellow-50 p-3 rounded-lg border-l-4 border-yellow-400">
+                                <strong>Should</strong> (Advice): What <span class="text-yellow-600">should</span> we wear?
+                            </div>
+                            <div class="bg-red-50 p-3 rounded-lg border-l-4 border-red-400">
+                                <strong>Must</strong> (Obligation): You <span class="text-red-600">must</span> finish your homework.
+                            </div>
+                            <div class="bg-indigo-50 p-3 rounded-lg border-l-4 border-indigo-400">
+                                <strong>Don't have to</strong> (No obligation): You <span class="text-indigo-600">don't have to</span> wear a uniform today.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 5 -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <button onclick="toggleAccordion('g5')" class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 flex justify-between items-center font-bold text-lg focus:outline-none">
+                        <span class="flex items-center"><img src="https://api.dicebear.com/7.x/bottts/svg?seed=Robot5" alt="Robot Image" class="w-8 h-8 mr-3 bg-orange-100 rounded-full"> First Conditional</span>
+                        <i id="icon-g5" class="fas fa-chevron-down transition-transform text-gray-400"></i>
+                    </button>
+                    <div id="acc-g5" class="accordion-content bg-white">
+                        <div class="p-5 border-t border-gray-100">
+                            <p class="text-gray-600 mb-3">Used for future situations that are very likely to happen if a condition is met. (If + Present Simple, ... will + Verb)</p>
+                            <div class="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-400 font-medium">
+                                Example: <span class="text-orange-600 font-bold">If you rest</span>, you <span class="text-orange-600 font-bold">will feel</span> better.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. VOCABULARY TAB -->
+            <div id="vocab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold text-teal-800 mb-6 border-b-2 border-teal-100 pb-2">Vocabulary Flashcards</h2>
+                <p class="text-gray-500 mb-6 text-sm text-center md:text-left"><i class="fas fa-hand-pointer text-teal-500 animate-pulse mr-1"></i> Click on the images below to reveal hidden words.</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Card 1: Jobs -->
+                    <div class="flip-card group" onclick="flipCard(this)">
+                        <div class="flip-card-inner shadow-lg rounded-xl">
+                            <div class="flip-card-front bg-cover bg-center overflow-hidden relative" style="background-image: url('https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=400&q=80');">
+                                <div class="absolute inset-0 card-img-overlay flex flex-col justify-center items-center p-4">
+                                    <i class="fas fa-user-md text-5xl text-blue-300 mb-3 group-hover:scale-110 transition-transform"></i>
+                                    <h3 class="text-2xl font-black text-white tracking-wider shadow-sm">JOBS</h3>
+                                    <p class="text-blue-200 mt-1 font-semibold">Professions</p>
+                                </div>
+                            </div>
+                            <div class="flip-card-back p-4 overflow-y-auto bg-blue-600">
+                                <h3 class="text-xl font-bold mb-3 border-b border-blue-400 pb-1 flex items-center justify-center"><i class="fas fa-briefcase mr-2"></i> Jobs</h3>
+                                <ul class="text-base space-y-2 text-left list-none pl-2">
+                                    <li>🧑‍🚀 <strong>Astronaut</strong></li>
+                                    <li>🧑‍🍳 <strong>Baker</strong></li>
+                                    <li>👷 <strong>Engineer</strong></li>
+                                    <li>💡 <strong>Inventor</strong></li>
+                                    <li>🎤 <strong>Journalist</strong></li>
+                                    <li>🔧 <strong>Mechanic</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Environment -->
+                    <div class="flip-card group" onclick="flipCard(this)">
+                        <div class="flip-card-inner shadow-lg rounded-xl">
+                            <div class="flip-card-front bg-cover bg-center overflow-hidden relative" style="background-image: url('https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=400&q=80');">
+                                <div class="absolute inset-0 card-img-overlay flex flex-col justify-center items-center p-4">
+                                    <i class="fas fa-leaf text-5xl text-green-300 mb-3 group-hover:scale-110 transition-transform"></i>
+                                    <h3 class="text-2xl font-black text-white tracking-wider shadow-sm">ENVIRONMENT</h3>
+                                    <p class="text-green-200 mt-1 font-semibold">Nature & Earth</p>
+                                </div>
+                            </div>
+                            <div class="flip-card-back bg-green-600 p-4">
+                                <h3 class="text-xl font-bold mb-3 border-b border-green-400 pb-1 flex items-center justify-center"><i class="fas fa-globe mr-2"></i> Environment</h3>
+                                <ul class="text-base space-y-2 text-left list-none pl-2">
+                                    <li>🌦️ <strong>Climate</strong></li>
+                                    <li>🦕 <strong>Extinct</strong></li>
+                                    <li>🗑️ <strong>Litter / Rubbish</strong></li>
+                                    <li>🛡️ <strong>Protect / Save</strong></li>
+                                    <li>♻️ <strong>Recycle</strong></li>
+                                    <li>🏭 <strong>Pollution / Fumes</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Places -->
+                    <div class="flip-card group" onclick="flipCard(this)">
+                        <div class="flip-card-inner shadow-lg rounded-xl">
+                            <div class="flip-card-front bg-cover bg-center overflow-hidden relative" style="background-image: url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=400&q=80');">
+                                <div class="absolute inset-0 card-img-overlay flex flex-col justify-center items-center p-4">
+                                    <i class="fas fa-building text-5xl text-orange-300 mb-3 group-hover:scale-110 transition-transform"></i>
+                                    <h3 class="text-2xl font-black text-white tracking-wider shadow-sm">PLACES</h3>
+                                    <p class="text-orange-200 mt-1 font-semibold">Buildings & Locations</p>
+                                </div>
+                            </div>
+                            <div class="flip-card-back bg-orange-500 p-4">
+                                <h3 class="text-xl font-bold mb-3 border-b border-orange-300 pb-1 flex items-center justify-center"><i class="fas fa-map-marker-alt mr-2"></i> Places</h3>
+                                <ul class="text-base space-y-2 text-left list-none pl-2">
+                                    <li>✈️ <strong>Airport</strong></li>
+                                    <li>🏦 <strong>Bank</strong></li>
+                                    <li>🎓 <strong>College / University</strong></li>
+                                    <li>🚒 <strong>Fire station</strong></li>
+                                    <li>🛣️ <strong>Motorway</strong></li>
+                                    <li>🏟️ <strong>Stadium</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 4: Adjectives & Verbs -->
+                    <div class="flip-card group" onclick="flipCard(this)">
+                        <div class="flip-card-inner shadow-lg rounded-xl">
+                            <div class="flip-card-front bg-cover bg-center overflow-hidden relative" style="background-image: url('https://images.unsplash.com/photo-1531256379416-9f000e90aacc?auto=format&fit=crop&w=400&q=80');">
+                                <div class="absolute inset-0 card-img-overlay flex flex-col justify-center items-center p-4">
+                                    <i class="fas fa-star text-5xl text-purple-300 mb-3 group-hover:scale-110 transition-transform"></i>
+                                    <h3 class="text-2xl font-black text-white tracking-wider shadow-sm">ADJECTIVES</h3>
+                                    <p class="text-purple-200 mt-1 font-semibold">Describing Words</p>
+                                </div>
+                            </div>
+                            <div class="flip-card-back bg-purple-600 p-4">
+                                <h3 class="text-xl font-bold mb-3 border-b border-purple-400 pb-1 flex items-center justify-center"><i class="fas fa-magic mr-2"></i> Adjectives</h3>
+                                <ul class="text-base space-y-2 text-left list-none pl-2">
+                                    <li>🌟 <strong>Excellent</strong></li>
+                                    <li>👽 <strong>Strange / Unusual</strong></li>
+                                    <li>🍋 <strong>Sour</strong></li>
+                                    <li>🦨 <strong>Smelly</strong></li>
+                                    <li>😠 <strong>Unfriendly</strong></li>
+                                    <li>😰 <strong>Worried</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 3. LANGUAGE FUNCTIONS TAB -->
+            <div id="functions" class="tab-content hidden">
+                <h2 class="text-2xl font-bold text-teal-800 mb-6 border-b-2 border-teal-100 pb-2">Language Functions</h2>
+                <p class="text-gray-500 mb-6 text-sm"><i class="fas fa-comment-dots mr-1"></i> How to communicate in different situations.</p>
+
+                <div class="space-y-6">
+                    
+                    <!-- Situation 1: Suggestions -->
+                    <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-5 shadow-sm">
+                        <h3 class="font-bold text-xl text-blue-800 mb-4 border-b border-blue-200 pb-2">1. Making Suggestions</h3>
+                        
+                        <div class="flex items-end gap-3 mb-4">
+                            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Ali" alt="Boy Image" class="w-12 h-12 rounded-full bg-blue-200 shadow">
+                            <div class="bg-white p-3 shadow-sm chat-bubble-left max-w-[80%] text-gray-700">
+                                I'm so bored. What should we do today?
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-end justify-end gap-3 mb-2">
+                            <div class="bg-blue-600 text-white p-3 shadow-sm chat-bubble-right max-w-[80%] font-medium">
+                                <ul class="list-disc list-inside">
+                                    <li><span class="underline">Why don't we</span> play outside?</li>
+                                    <li><span class="underline">Let's</span> go to the cinema!</li>
+                                    <li><span class="underline">How about</span> reading a book?</li>
+                                </ul>
+                            </div>
+                            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Mia" alt="Girl Image" class="w-12 h-12 rounded-full bg-indigo-200 shadow">
+                        </div>
+                    </div>
+
+                    <!-- Situation 2: Rules -->
+                    <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-5 shadow-sm">
+                        <h3 class="font-bold text-xl text-red-800 mb-4 border-b border-red-200 pb-2">2. Rules & Obligations</h3>
+                        
+                        <div class="flex items-end justify-end gap-3 mb-4">
+                            <div class="bg-white p-3 shadow-sm chat-bubble-right max-w-[80%] text-gray-700">
+                                What are the rules at the library, Sir?
+                            </div>
+                            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Ali" alt="Boy Image" class="w-12 h-12 rounded-full bg-blue-200 shadow">
+                        </div>
+
+                        <div class="flex items-end gap-3 mb-2">
+                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Librarian&accessories=prescription02" alt="Librarian Image" class="w-12 h-12 rounded-full bg-red-200 shadow">
+                            <div class="bg-red-600 text-white p-3 shadow-sm chat-bubble-left max-w-[80%] font-medium">
+                                You <strong class="text-yellow-300">must</strong> be quiet.<br>
+                                You <strong class="text-yellow-300">mustn't</strong> eat or drink here.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Situation 3: Future Plans -->
+                    <div class="bg-green-50 border-2 border-green-200 rounded-2xl p-5 shadow-sm">
+                        <h3 class="font-bold text-xl text-green-800 mb-4 border-b border-green-200 pb-2">3. Describing Future Plans</h3>
+                        
+                        <div class="flex items-end gap-3 mb-4">
+                            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Mia" alt="Girl Image" class="w-12 h-12 rounded-full bg-indigo-200 shadow">
+                            <div class="bg-white p-3 shadow-sm chat-bubble-left max-w-[80%] text-gray-700">
+                                What are your plans for the weekend?
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-end justify-end gap-3 mb-2">
+                            <div class="bg-green-600 text-white p-3 shadow-sm chat-bubble-right max-w-[80%] font-medium">
+                                I <span class="underline font-bold">am going to</span> visit my grandmother. I think I <span class="underline font-bold">will</span> help her bake a cake!
+                            </div>
+                            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Ali" alt="Boy Image" class="w-12 h-12 rounded-full bg-blue-200 shadow">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 4. QUIZ GAME TAB -->
+            <div id="quiz-game" class="tab-content hidden">
+                <h2 class="text-2xl font-bold text-indigo-800 mb-6 border-b-2 border-indigo-100 pb-2">Let's Play & Test Your Knowledge!</h2>
+                
+                <!-- Start Screen -->
+                <div id="start-screen" class="p-8 text-center bounce-in">
+                    <img src="https://api.dicebear.com/7.x/bottts/svg?seed=EnglishMaster&backgroundColor=b6e3f4" alt="Mascot Image" class="w-32 h-32 mx-auto rounded-full mb-6 border-4 border-indigo-100 shadow-lg">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Are you ready?</h2>
+                    <p class="text-gray-600 mb-8">Answer 10 questions based on the Year 6 syllabus notes. Test what you have learned!</p>
+                    <button onclick="startGame()" class="bg-indigo-500 hover:bg-indigo-600 text-white text-xl font-bold py-4 px-8 rounded-full shadow-lg transform transition hover:scale-105">
+                        <i class="fas fa-play mr-2"></i> Start Game!
+                    </button>
+                </div>
+
+                <!-- Active Quiz Screen -->
+                <div id="quiz-screen" class="hidden flex-col h-full bg-white rounded-2xl border-2 border-indigo-100 overflow-hidden shadow-sm">
+                    <!-- Progress Bar -->
+                    <div class="bg-gray-200 h-3 w-full">
+                        <div id="progress-bar" class="bg-indigo-500 h-3 w-0 transition-all duration-500"></div>
+                    </div>
+
+                    <div class="p-6 flex-grow">
+                        <div class="flex justify-between items-center mb-6">
+                            <span class="bg-indigo-100 text-indigo-800 text-xs md:text-sm font-bold px-3 py-1 rounded-full" id="question-category">Grammar</span>
+                            <span class="text-gray-500 font-bold text-sm">Question <span id="current-question-num">1</span>/10</span>
+                            <span class="bg-yellow-100 text-yellow-800 text-xs md:text-sm font-bold px-3 py-1 rounded-full"><i class="fas fa-star text-yellow-500"></i> Score: <span id="score">0</span></span>
+                        </div>
+
+                        <h3 id="question-text" class="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center min-h-[80px] flex items-center justify-center">
+                            <!-- Question goes here -->
+                        </h3>
+
+                        <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Options go here -->
+                        </div>
+                    </div>
+                    
+                    <div id="feedback-area" class="min-h-[4rem] py-2 flex flex-col items-center justify-center text-center font-bold text-white transition-colors duration-300">
+                        <!-- Feedback message -->
+                    </div>
+                </div>
+
+                <!-- End Screen -->
+                <div id="end-screen" class="hidden p-8 text-center bounce-in">
+                    <div class="text-6xl mb-4" id="result-emoji">🏆</div>
+                    <h2 class="text-3xl font-black text-gray-800 mb-2">Game Over!</h2>
+                    <p class="text-xl text-gray-600 mb-6">Your score:</p>
+                    <div class="text-5xl font-black text-indigo-600 mb-8"><span id="final-score">0</span> / 10</div>
+                    
+                    <div class="bg-indigo-50 rounded-xl p-4 mb-8 text-left border border-indigo-100">
+                        <h4 class="font-bold text-indigo-800 mb-2">Feedback:</h4>
+                        <p id="result-message" class="text-gray-700"></p>
+                    </div>
+
+                    <button onclick="restartGame()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xl font-bold py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105">
+                        <i class="fas fa-redo mr-2"></i> Play Again
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-gray-100 text-center py-4 text-gray-500 text-sm font-medium">
+            Keep practicing your English everyday! 🌟
+        </div>
+    </div>
+
+    <script>
+        // Tab switching logic
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('bg-teal-600', 'text-white', 'shadow-md');
+                el.classList.add('bg-white', 'text-teal-600');
+            });
+
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.remove('bg-white', 'text-teal-600');
+            activeBtn.classList.add('bg-teal-600', 'text-white', 'shadow-md');
+        }
+
+        // Accordion logic for Grammar tab
+        function toggleAccordion(id) {
+            const content = document.getElementById('acc-' + id);
+            const icon = document.getElementById('icon-' + id);
+            
+            if (content.classList.contains('open')) {
+                content.classList.remove('open');
+                content.style.maxHeight = '0';
+                icon.classList.remove('rotate-180');
+            } else {
+                document.querySelectorAll('.accordion-content').forEach(el => {
+                    el.classList.remove('open');
+                    el.style.maxHeight = '0';
+                });
+                document.querySelectorAll('.fa-chevron-down').forEach(el => {
+                    el.classList.remove('rotate-180');
+                });
+
+                content.classList.add('open');
+                content.style.maxHeight = content.scrollHeight + 'px';
+                icon.classList.add('rotate-180');
+            }
+        }
+
+        // Flip Card logic for Vocabulary tab
+        function flipCard(element) {
+            element.classList.toggle('flipped');
+        }
+
+        // Mini Quiz logic
+        function checkQuiz(inputId, correctWord) {
+            const input = document.getElementById(inputId);
+            const feedback = document.getElementById('feedback-' + inputId);
+            const userAns = input.value.toLowerCase().trim();
+            
+            if(userAns === correctWord.toLowerCase()) {
+                feedback.innerHTML = '<i class="fas fa-check-circle text-green-500 text-lg"></i> <span class="text-green-600">Correct!</span>';
+                input.classList.remove('border-red-500', 'bg-red-50');
+                input.classList.add('border-green-500', 'bg-green-50');
+            } else if(userAns === "") {
+                feedback.innerHTML = '<span class="text-gray-500">Please enter an answer.</span>';
+            } else {
+                feedback.innerHTML = '<i class="fas fa-times-circle text-red-500 text-lg"></i> <span class="text-red-600">Try again!</span>';
+                input.classList.remove('border-green-500', 'bg-green-50');
+                input.classList.add('border-red-500', 'bg-red-50');
+            }
+        }
+
+        // --- MAIN QUIZ GAME LOGIC ---
+        const allQuestions = [
+            { 
+                category: "Grammar: Past Continuous", 
+                question: "He ________ the elephant when it suddenly escaped.", 
+                options: ["was feeding", "is feeding", "fed", "feeds"], 
+                correct: 0,
+                reason: "Use Past Continuous ('was feeding') for an action that was ongoing, and Past Simple ('escaped') for the sudden interruption."
+            },
+            { 
+                category: "Grammar: Used to", 
+                question: "Before he became a teacher, he ________ be an actor.", 
+                options: ["use to", "used to", "using to", "uses to"], 
+                correct: 1,
+                reason: "Use 'used to' to talk about past habits or states that are no longer true today."
+            },
+            { 
+                category: "Grammar: Present Perfect", 
+                question: "________ you ever been to Sarawak? It's beautiful!", 
+                options: ["Has", "Are", "Have", "Did"], 
+                correct: 2,
+                reason: "Use 'Have' with 'you' for the Present Perfect tense when asking about past life experiences."
+            },
+            { 
+                category: "Grammar: Passive Voice", 
+                question: "Cotton ________ in India and exported worldwide.", 
+                options: ["grow", "is grew", "is grown", "growing"], 
+                correct: 2,
+                reason: "Use the passive voice ('is' + past participle 'grown') when the focus is on the object receiving the action, not who is doing it."
+            },
+            { 
+                category: "Grammar: First Conditional", 
+                question: "If you rest now, you ________ better tomorrow.", 
+                options: ["felt", "will feel", "feeling", "feel"], 
+                correct: 1,
+                reason: "The First Conditional uses 'If + present simple (rest)', and then 'will + base verb (feel)' for future results."
+            },
+            { 
+                category: "Grammar: Modal Verbs", 
+                question: "Look at those dark clouds! It ________ rain soon.", 
+                options: ["might", "should", "have to", "used to"], 
+                correct: 0,
+                reason: "'Might' is used here to show possibility. It is possible that it will rain based on the clouds."
+            },
+            { 
+                category: "Grammar: Question Tags", 
+                question: "You don't know me, ________?", 
+                options: ["don't you", "do you", "are you", "aren't you"], 
+                correct: 1,
+                reason: "A negative statement ('don't know') requires a positive question tag ('do you')."
+            },
+            { 
+                category: "Vocabulary: Jobs", 
+                question: "Someone who travels to space in a rocket is an ________.", 
+                options: ["engineer", "mechanic", "astronaut", "inventor"], 
+                correct: 2,
+                reason: "An astronaut is a person trained to travel and work in a spacecraft."
+            },
+            { 
+                category: "Vocabulary: Environment", 
+                question: "We should ________ paper, plastic, and glass to protect the environment.", 
+                options: ["recycle", "litter", "burn", "melt"], 
+                correct: 0,
+                reason: "To recycle means to process and reuse materials to prevent waste."
+            },
+            { 
+                category: "Vocabulary: Places", 
+                question: "If there is a fire, you must call the ________ immediately.", 
+                options: ["police station", "fire station", "chemist", "stadium"], 
+                correct: 1,
+                reason: "Firefighters work at the fire station and are trained to put out fires."
+            },
+            { 
+                category: "Function: Suggestions", 
+                question: "Your friend is bored. What should you say to make a suggestion?", 
+                options: ["You must play!", "Why don't we play a game?", "Where is the game?", "I am bored too."], 
+                correct: 1,
+                reason: "Starting a sentence with 'Why don't we...' is a great and polite way to make a suggestion."
+            },
+            { 
+                category: "Function: Obligations", 
+                question: "What is a rule you usually hear in a library?", 
+                options: ["You don't have to read.", "You might be quiet.", "You must be quiet.", "You will be quiet."], 
+                correct: 2,
+                reason: "'Must' expresses a strong obligation or rule that you need to follow."
+            }
+        ];
+
+        let selectedQuestions = [];
+        let currentIdx = 0;
+        let score = 0;
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame() {
+            selectedQuestions = shuffleArray([...allQuestions]).slice(0, 10);
+            currentIdx = 0;
+            score = 0;
+            document.getElementById('score').textContent = score;
+            
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            document.getElementById('quiz-screen').classList.add('flex');
+            
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const feedbackArea = document.getElementById('feedback-area');
+            feedbackArea.innerHTML = "";
+            feedbackArea.className = "min-h-[4rem] py-2 flex flex-col items-center justify-center text-center font-bold text-white transition-colors duration-300 bg-transparent";
+            
+            const q = selectedQuestions[currentIdx];
+            
+            document.getElementById('current-question-num').textContent = currentIdx + 1;
+            document.getElementById('question-category').textContent = q.category;
+            document.getElementById('question-text').textContent = q.question;
+            document.getElementById('progress-bar').style.width = `${((currentIdx) / 10) * 100}%`;
+            
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = "";
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-2 border-indigo-200 font-bold py-4 px-6 rounded-xl text-left flex justify-between items-center";
+                btn.innerHTML = `<span>${opt}</span> <i class="fas fa-circle outline-none text-indigo-200"></i>`;
+                btn.onclick = () => checkAnswer(index, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function nextQuestion() {
+            currentIdx++;
+            if (currentIdx < 10) {
+                loadQuestion();
+            } else {
+                showEndScreen();
+            }
+        }
+
+        function checkAnswer(selectedIndex, btnElement) {
+            const optionsContainer = document.getElementById('options-container');
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach(b => b.disabled = true);
+
+            const q = selectedQuestions[currentIdx];
+            const isCorrect = selectedIndex === q.correct;
+            const feedbackArea = document.getElementById('feedback-area');
+
+            if (isCorrect) {
+                score++;
+                document.getElementById('score').textContent = score;
+                btnElement.classList.replace('bg-indigo-50', 'bg-green-100');
+                btnElement.classList.replace('border-indigo-200', 'border-green-500');
+                btnElement.classList.replace('text-indigo-900', 'text-green-800');
+                btnElement.querySelector('i').className = "fas fa-check-circle text-green-500 text-xl";
+                
+                feedbackArea.innerHTML = "<span class='text-xl'>Correct! ✨</span>";
+                feedbackArea.classList.add('bg-green-500');
+                
+                // Proceed automatically if correct
+                setTimeout(nextQuestion, 2000);
+            } else {
+                btnElement.classList.replace('bg-indigo-50', 'bg-red-100');
+                btnElement.classList.replace('border-indigo-200', 'border-red-500');
+                btnElement.classList.replace('text-indigo-900', 'text-red-800');
+                btnElement.querySelector('i').className = "fas fa-times-circle text-red-500 text-xl";
+                
+                const quizScreen = document.getElementById('quiz-screen');
+                quizScreen.classList.add('shake');
+                setTimeout(() => quizScreen.classList.remove('shake'), 400);
+
+                const correctBtn = buttons[q.correct];
+                correctBtn.classList.replace('bg-indigo-50', 'bg-green-100');
+                correctBtn.classList.replace('border-indigo-200', 'border-green-500');
+                correctBtn.querySelector('i').className = "fas fa-check-circle text-green-500 text-xl";
+
+                // Show reason and a "Next" button so the user can read it at their own pace
+                feedbackArea.classList.add('bg-red-500');
+                feedbackArea.innerHTML = `
+                    <div class="flex flex-col items-center justify-center space-y-2 px-4 py-2">
+                        <span class="text-lg uppercase tracking-wide">Incorrect 📚</span>
+                        <span class="text-sm md:text-base font-medium max-w-lg leading-tight text-red-50">${q.reason}</span>
+                        <button onclick="nextQuestion()" class="mt-2 bg-white text-red-600 px-6 py-2 rounded-full text-sm font-black hover:bg-red-50 transition shadow-md border border-red-200">
+                            Next Question <i class="fas fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function showEndScreen() {
+            const quizScreen = document.getElementById('quiz-screen');
+            quizScreen.classList.add('hidden');
+            quizScreen.classList.remove('flex');
+            document.getElementById('end-screen').classList.remove('hidden');
+            
+            document.getElementById('progress-bar').style.width = "100%";
+            document.getElementById('final-score').textContent = score;
+
+            const msgEl = document.getElementById('result-message');
+            const emojiEl = document.getElementById('result-emoji');
+
+            if (score === 10) {
+                emojiEl.textContent = "🌟";
+                msgEl.innerHTML = "Outstanding! Your Year 6 English mastery is incredibly solid.";
+                createConfetti();
+                showCandyPopup();
+            } else if (score >= 7) {
+                emojiEl.textContent = "👏";
+                msgEl.innerHTML = "Congratulations! Great achievement. Keep reading and practicing.";
+            } else if (score >= 4) {
+                emojiEl.textContent = "👍";
+                msgEl.innerHTML = "Good effort. Review the 'Grammar' and 'Vocabulary' tabs to improve further.";
+            } else {
+                emojiEl.textContent = "💪";
+                msgEl.innerHTML = "Don't give up! Keep reading the notes on the left and try again.";
+            }
+        }
+
+        function restartGame() {
+            const confettis = document.querySelectorAll('.confetti');
+            confettis.forEach(c => c.remove());
+            startGame();
+        }
+
+        function createConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.top = '-10px';
+                confetti.style.backgroundColor = colors[Math.random() * colors.length | 0];
+                confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                confetti.style.opacity = Math.random();
+                document.body.appendChild(confetti);
+            }
+        }
+
+        function showCandyPopup() {
+            // Create candy popup modal
+            const candyOverlay = document.createElement('div');
+            candyOverlay.id = 'candy-popup';
+            candyOverlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:1000;display:flex;justify-content:center;align-items:center;animation:fadeIn 0.5s;';
+            
+            const candyContent = document.createElement('div');
+            candyContent.style.cssText = 'background:linear-gradient(135deg,#ff6b6b,#feca57,#48dbfb,#ff9ff3);padding:40px 60px;border-radius:30px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3);animation:bounceIn 0.8s cubic-bezier(0.68,-0.55,0.265,1.55);max-width:90%;';
+            
+            candyContent.innerHTML = `
+                <div style="font-size:80px;margin-bottom:20px;">🍭🍬🍫</div>
+                <h2 style="color:white;font-size:36px;font-weight:bold;margin-bottom:10px;text-shadow:2px 2px 4px rgba(0,0,0,0.3);">PERFECT SCORE!</h2>
+                <p style="color:white;font-size:24px;font-weight:600;margin-bottom:20px;text-shadow:1px 1px 2px rgba(0,0,0,0.3);">10/10 Amazing! 🎉</p>
+                <div style="font-size:60px;margin-bottom:20px;">🧁🍩🍪</div>
+                <button onclick="closeCandyPopup()" style="background:white;color:#ff6b6b;border:none;padding:15px 40px;font-size:20px;font-weight:bold;border-radius:50px;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,0.2);transition:transform 0.2s;">Yummy! 😋</button>
+            `;
+            
+            candyOverlay.appendChild(candyContent);
+            document.body.appendChild(candyOverlay);
+            
+            // Add animation keyframes dynamically
+            const style = document.createElement('style');
+            style.textContent = `@keyframes fadeIn {from{opacity:0}to{opacity:1}} @keyframes bounceIn {0%{transform:scale(0.3)}50%{transform:scale(1.05)}70%{transform:scale(0.9)}100%{transform:scale(1)}}`;
+            document.head.appendChild(style);
+        }
+
+        function closeCandyPopup() {
+            const popup = document.getElementById('candy-popup');
+            if (popup) {
+                popup.style.animation = 'fadeOut 0.3s';
+                setTimeout(() => popup.remove(), 300);
+            }
+        }
+    </script>
+</body>
+</html>
