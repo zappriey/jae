@@ -15,7 +15,7 @@ window.MPP_CONFIG = {
   // Order system (Request a Quote, Track my order, admin page): paste the
   // web app URL from the Apps Script deployment (see apps-script/SETUP.md).
   // Leave empty until it's set up – visitors are then asked to contact MPP Inc.
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzO84qxIJo-az7WKf9U6VhngGRXoCm1UmkbDqfV3w4iYTHagFn5dB5q_OFwVutRVq_dIg/exec',
 
   // Largest file a student or admin may upload, in MB.
   // Keep the same as MAX_FILE_MB in the Apps Script.
