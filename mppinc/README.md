@@ -52,7 +52,9 @@ The bank account text and the verification time shown on that page are in the Sh
 2. Share it: **Anyone with the link – Viewer**.
 3. **Copy link** and paste it into the `image`, `photo` or `drive_link` column.
 
-The website turns Drive links into image and download links automatically. Image cells can also hold a file path such as `assets/products/jersey.png`.
+The website turns Drive links into image and download links automatically.
+
+**If the cell shows the file name instead of the link** (Google Sheets turned it into a "smart chip"), the website can't use it. Either press **Ctrl+Z** straight after pasting to turn it back into the plain link, or paste only the file ID – the long code between `/d/` and `/view` in the link, for example `1AbC…xyz`. If a photo can't be loaded, the website shows a grey placeholder instead. Image cells can also hold a file path such as `assets/products/jersey.png`.
 
 ## Admin login
 

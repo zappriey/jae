@@ -124,7 +124,13 @@
   function T(key) { var r = TEXT[key]; if (!r) return L(key); return (r[S.lang] || r.en || '').trim(); }
   function list(s) { return String(s || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
   function money(v) { var n = parseFloat(String(v).replace(/[^0-9.]/g, '')); return isNaN(n) ? esc(v) : n.toFixed(2); }
-  function driveId(u) { var m = String(u || '').match(/\/d\/([\w-]{10,})/) || String(u || '').match(/[?&]id=([\w-]{10,})/); return m ? m[1] : ''; }
+  function driveId(u) {
+    var s = String(u || '').trim();
+    var m = s.match(/\/d\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/);
+    if (m) return m[1];
+    // a bare Google Drive file ID (Sheets never turns this into a chip)
+    return /^[\w-]{25,}$/.test(s) ? s : '';
+  }
   function img(u, w) { var id = driveId(u); return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (w || 1200) : String(u || ''); }
   function pdf(u) {
     var id = driveId(u); u = String(u || '').trim();
@@ -526,6 +532,11 @@
     document.getElementById('app').innerHTML = '<div id="top"></div>' + header(r.page) +
       (S.offline ? '<div style="background:#FEF7E0;color:#5B4A12;font-size:13px"><div class="wrap notice" style="padding-top:8px;padding-bottom:8px">' + ic(I.info, 16, '#8A6D0B') + esc(L('offline')) + '</div></div>' : '') +
       '<main id="main">' + body + '</main>' + footer();
+    Array.prototype.forEach.call(document.querySelectorAll('#main img'), function (im) {
+      function swap() { if (im.dataset.missing) return; im.dataset.missing = '1'; im.src = 'assets/img/missing.svg'; im.removeAttribute('srcset'); }
+      im.addEventListener('error', swap);
+      if (im.complete && im.naturalWidth === 0 && im.getAttribute('src')) swap();
+    });
     if (keepScroll) { window.scrollTo(0, y); }
     else if (r.sect) { var el = document.getElementById(r.sect); if (el) el.scrollIntoView(); }
     else if (lastPage !== r.page) { window.scrollTo(0, 0); }
