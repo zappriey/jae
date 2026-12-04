@@ -12,16 +12,12 @@ window.MPP_CONFIG = {
   //    Leave it empty to use the built-in content in content.js.
   SHEET_ID: '1kQ4UPoDLlphB1ijQyjJadaw9PQLSsZrg',
 
-  // Where the footer's "Admin login" link goes. Leave empty to open the
-  // Google Sheet above (only people you added as Editors can change it).
-  ADMIN_URL: '',
+  // Order system (Request a Quote, Track my order, admin page): paste the
+  // web app URL from the Apps Script deployment (see apps-script/SETUP.md).
+  // Leave empty until it's set up – visitors are then asked to contact MPP Inc.
+  API_URL: '',
 
-  // "Submit Payment" page: paste the web app URL from the Apps Script
-  // deployment (see apps-script/SETUP.md). Leave empty until it's set up –
-  // visitors are then asked to email their documents instead.
-  SUBMIT_URL: '',
-
-  // Largest invoice / receipt file a customer may upload, in MB.
+  // Largest file a student or admin may upload, in MB.
   // Keep the same as MAX_FILE_MB in the Apps Script.
   MAX_FILE_MB: 5,
 

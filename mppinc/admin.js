@@ -1,0 +1,338 @@
+/* MPP Inc – admin page for the order system (admin.html).
+   Sign in with the admin password set in Apps Script. Routes: #/ (orders), #/o/<ref> (order), #/settings. */
+(function () {
+  'use strict';
+  var O = window.MPP_ORDERS, CFG = window.MPP_CONFIG || {}, esc = O.esc, rm = function (n) { return 'RM ' + O.money(n); };
+  var SKEY = 'mppinc-admin';
+  var MAXMB = CFG.MAX_FILE_MB || 5;
+  var A = { session: '', name: '', list: null, detail: null, settings: null, loading: false, error: '', filter: 'action', q: '', menu: false, toast: '', forms: {}, open: {} };
+  try { var saved = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (saved) { A.session = saved.session; A.name = saved.name; } } catch (e) { /* private mode */ }
+
+  function ic(p, s, c) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (c || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>'; }
+  var I = { inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+    cog: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    ext: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+    doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5', up: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+    check: 'M20 6L9 17l-5-5', x: 'M18 6L6 18M6 6l12 12', menu: 'M4 7h16M4 12h16M4 17h16', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v5M12 16.5v.5', back: 'M15 18l-6-6 6-6',
+    link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0' };
+
+  function parts() { return location.hash.replace(/^#\/?/, '').split('/'); }
+  function view() { var p = parts(); if (p[0] === 'o' && p[1]) return { v: 'order', ref: decodeURIComponent(p[1]) }; if (p[0] === 'settings') return { v: 'settings' }; return { v: 'list' }; }
+  function d(s) { return O.fmtDate(s, 'en'); }
+  function form(n) { return A.forms[n] || (A.forms[n] = { v: {}, files: {}, err: {}, status: 'idle', msg: '' }); }
+  function call(action, payload) {
+    return O.api(action, Object.assign({ session: A.session }, payload || {})).catch(function (err) {
+      if (err.signin) { signOut(true); }
+      throw err;
+    });
+  }
+  function errText(err) { return err && err.notSetup ? 'The order system isn\'t connected yet. Put the Apps Script web app URL in config.js (API_URL).' : err && err.server ? err.message : 'Couldn\'t reach the order system. Check your connection and try again.'; }
+  function signOut(expired) {
+    if (!expired && A.session) O.api('logout', { session: A.session }).catch(function () {});
+    A.session = ''; A.name = ''; A.list = null; A.detail = null; A.forms = {};
+    try { sessionStorage.removeItem(SKEY); } catch (e) { /* ignore */ }
+    if (expired) form('login').msg = 'Your session ended. Please sign in again.';
+    render();
+  }
+
+  /* ---------------------------------------------------------------- shell */
+  function shell(active, body) {
+    var nav = [['list', '#/', I.inbox, 'Orders'], ['settings', '#/settings', I.cog, 'Order settings']];
+    var links = nav.map(function (n) { return '<a class="side-link" href="' + n[1] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[2]) + n[3] + '</a>'; }).join('') +
+      '<a class="side-link" href="index.html" target="_blank" rel="noopener">' + ic(I.ext) + 'View website</a>';
+    return '<div class="admin">' +
+      '<header class="a-top"><a class="a-brand" href="#/"><span class="logo"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></span><span><strong>MPP Inc</strong><small>ADMIN</small></span></a>' +
+      '<button type="button" class="a-burger" data-a="menu" aria-expanded="' + A.menu + '" aria-label="Open menu">' + ic(I.menu, 22, '#fff') + '</button></header>' +
+      '<aside class="a-side' + (A.menu ? ' open' : '') + '"><a class="a-brand" href="#/"><span class="logo"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></span><span><strong>MPP Inc</strong><small>ADMIN</small></span></a>' +
+      '<nav aria-label="Admin">' + links + '</nav><div class="a-user"><span class="av">' + esc((A.name || '?').slice(0, 2).toUpperCase()) + '</span><span><strong>' + esc(A.name) + '</strong><small>Signed in</small></span></div>' +
+      '<button type="button" class="side-link" data-a="signout">' + ic(I.out) + 'Sign out</button></aside>' +
+      '<main class="a-main" id="main">' + (A.toast ? '<div class="toast" role="status">' + ic(I.check, 18, '#1C6B3F') + esc(A.toast) + '</div>' : '') + body + '</main></div>';
+  }
+  function topbar(crumb, title, actions) {
+    return '<div class="a-head"><div class="stack" style="gap:6px"><span class="crumb">' + crumb + '</span><h1>' + title + '</h1></div><div class="btnrow">' + (actions || '') + '</div></div>';
+  }
+
+  /* ---------------------------------------------------------------- login */
+  function pageLogin() {
+    var F = form('login');
+    return '<div class="a-login"><form class="card" data-af="login" novalidate><div class="a-logos"><img src="assets/img/upsi-logo.png" alt="Universiti Pendidikan Sultan Idris"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></div>' +
+      '<div class="stack" style="gap:6px"><h1>Admin sign in</h1><p>Manage quote requests, quotations, invoices and payments.</p></div>' +
+      (F.msg ? '<div class="form-alert" role="alert" id="a-alert" tabindex="-1">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(F.msg) + '</span></div>' : '') +
+      '<div class="field"><label for="af-name">Your name</label><span class="hint">Shown in the order history.</span><input id="af-name" data-f="login:name" type="text" autocomplete="name" value="' + esc(F.v.name || '') + '" required></div>' +
+      '<div class="field"><label for="af-password">Admin password</label><input id="af-password" data-f="login:password" type="password" autocomplete="current-password" required></div>' +
+      '<button type="submit" class="btn btn-red submit" style="align-self:stretch"' + (F.status === 'sending' ? ' aria-busy="true" disabled><span class="spin" aria-hidden="true"></span>Signing in…' : '>Sign in') + '</button>' +
+      '<a href="index.html" class="back-site">← Back to the website</a></form></div>';
+  }
+  function doLogin() {
+    var F = form('login');
+    if (!String(F.v.name || '').trim() || !F.v.password) { F.msg = 'Enter your name and the admin password.'; render(); focus('#a-alert'); return; }
+    F.status = 'sending'; F.msg = ''; render();
+    O.api('login', { name: F.v.name, password: F.v.password }).then(function (out) {
+      A.session = out.session; A.name = out.name; A.forms = {};
+      try { sessionStorage.setItem(SKEY, JSON.stringify({ session: A.session, name: A.name })); } catch (e) { /* ignore */ }
+      render();
+    }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); F.v.password = ''; render(); focus('#a-alert'); });
+  }
+
+  /* ---------------------------------------------------------------- orders list */
+  var OPEN = ['NEW', 'APPROVED', 'QUOTED', 'ACCEPTED', 'INVOICED', 'CONFIRMED', 'PRODUCTION', 'READY'];
+  function balancePending(o) { return ['CONFIRMED', 'PRODUCTION', 'READY'].indexOf(o.status) >= 0 && Number(o.balanceDue) > 0; }
+  function nextAction(o) {
+    if (o.paymentPending) return ['Verify payment', 'pay'];
+    return { NEW: ['Review', 'new'], APPROVED: ['Send quotation', 'action'], ACCEPTED: ['Upload invoice', 'action'], QUOTED: o.expired ? ['Expired – closes tonight', 'grey'] : ['Waiting for student', ''],
+      INVOICED: ['Waiting for payment', ''], CONFIRMED: ['Start production', 'ok'], PRODUCTION: ['Mark ready', 'ok'], READY: [balancePending(o) ? 'Balance unpaid' : 'Mark completed', balancePending(o) ? 'nego' : 'ok'] }[o.status] || ['View', ''];
+  }
+  function needsAction(o) { var k = nextAction(o)[1]; return k === 'new' || k === 'action' || k === 'pay'; }
+  function loadList() {
+    A.loading = true; A.error = ''; render();
+    call('list').then(function (out) { A.list = out.orders; A.loading = false; render(); }).catch(function (err) { A.loading = false; A.error = errText(err); render(); });
+  }
+  function pageList() {
+    if (!A.list && !A.loading && !A.error) setTimeout(loadList, 0);
+    var all = A.list || [];
+    var kpis = [['NEW', 'New requests to review', function (o) { return o.status === 'NEW'; }, 'new'], ['APPROVED', 'Quotations to send', function (o) { return o.status === 'APPROVED'; }, 'action'],
+      ['ACCEPTED', 'Invoices to upload', function (o) { return o.status === 'ACCEPTED'; }, 'action'], ['PAY', 'Payments to verify', function (o) { return o.paymentPending; }, 'pay'],
+      ['BAL', 'Balances pending (50%)', balancePending, 'nego']];
+    var tabs = [['action', 'Needs action'], ['open', 'Open'], ['all', 'All'], ['closed', 'Closed']];
+    var k = kpis.filter(function (x) { return x[0] === A.filter; })[0];
+    var q = A.q.trim().toLowerCase();
+    var shown = all.filter(function (o) {
+      if (k) return k[2](o);
+      if (A.filter === 'action') return needsAction(o);
+      if (A.filter === 'open') return OPEN.indexOf(o.status) >= 0;
+      if (A.filter === 'closed') return OPEN.indexOf(o.status) < 0;
+      return true;
+    }).filter(function (o) { return !q || [o.ref, o.name, o.org, o.product].join(' ').toLowerCase().indexOf(q) >= 0; });
+    var body = topbar('Admin / Orders', 'Orders', '<button type="button" class="btn btn-line btn-sm" data-a="refresh">Refresh</button>');
+    if (A.error) body += '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div>';
+    body += '<div class="kpis">' + kpis.map(function (x) {
+      var n = all.filter(x[2]).length;
+      return '<button type="button" class="kpi ' + x[3] + '" data-a="filter" data-v="' + x[0] + '" aria-pressed="' + (A.filter === x[0]) + '"><strong>' + n + '</strong><span>' + x[1] + '</span></button>';
+    }).join('') + '</div>';
+    body += '<div class="card a-table"><div class="a-tools"><div class="pills" role="group" aria-label="Show">' + tabs.map(function (t) {
+      return '<button type="button" class="pill" data-a="filter" data-v="' + t[0] + '" aria-pressed="' + (A.filter === t[0]) + '">' + t[1] + (t[0] === 'action' ? ' (' + all.filter(needsAction).length + ')' : '') + '</button>';
+    }).join('') + '</div><label class="sr-only" for="a-search">Search orders</label><input id="a-search" class="a-search" type="search" placeholder="Search name, club, product or reference" value="' + esc(A.q) + '" data-a-search></div>';
+    if (A.loading && !A.list) body += '<div class="load-card"><span class="spin dark" aria-hidden="true"></span>Loading orders…</div>';
+    else if (!shown.length) body += '<p class="empty">' + (all.length ? 'No orders match.' : 'No orders yet. Requests from the website appear here.') + '</p>';
+    else body += '<table class="otable"><thead><tr><th>Reference</th><th>Requested by</th><th>Product</th><th>Budget</th><th>Status</th><th><span class="sr-only">Next step</span></th></tr></thead><tbody>' + shown.map(function (o) {
+      var na = nextAction(o), st = O.STATUS[o.status] || {};
+      var extra = o.paymentPending ? O.chip('Payment to verify', 'pay') : balancePending(o) ? O.chip('Balance ' + rm(o.balanceDue), 'nego') : '';
+      return '<tr><td data-l="Reference"><a href="#/o/' + encodeURIComponent(o.ref) + '"><strong>' + esc(o.ref) + '</strong></a><small>' + esc(d(o.created)) + '</small></td>' +
+        '<td data-l="Requested by"><strong>' + esc(o.name) + '</strong><small>' + esc(o.org) + '</small></td><td data-l="Product">' + esc(o.product) + ' × ' + esc(o.quantity) + '</td>' +
+        '<td data-l="Budget">' + rm(o.budget) + '</td><td data-l="Status"><span class="chips">' + O.chip(O.statusLabel(o.status, 'en'), st.kind) + extra + '</span></td>' +
+        '<td class="go"><a class="btn btn-sm ' + (na[1] && na[1] !== 'ok' && na[1] !== 'grey' ? 'btn-navy' : 'btn-line') + '" href="#/o/' + encodeURIComponent(o.ref) + '">' + esc(na[0]) + '</a></td></tr>';
+    }).join('') + '</tbody></table>';
+    body += '</div>';
+    return shell('list', body);
+  }
+
+  /* ---------------------------------------------------------------- order detail */
+  function loadOrder(ref, keep) {
+    if (!keep) { A.detail = null; A.open = {}; }
+    A.loading = true; A.error = ''; render();
+    call('get', { ref: ref }).then(function (out) { A.detail = out; A.loading = false; render(); }).catch(function (err) { A.loading = false; A.error = errText(err); render(); });
+  }
+  function field(fn, name, label, control, hint, wide) {
+    var F = form(fn), e = F.err[name];
+    return '<div class="field' + (wide ? ' wide' : '') + '"><label for="af-' + fn + '-' + name + '">' + esc(label) + '</label>' + (hint ? '<span class="hint">' + esc(hint) + '</span>' : '') + control +
+      '<span class="err" role="alert"' + (e ? '' : ' hidden') + '>' + esc(e || '') + '</span></div>';
+  }
+  function inp(fn, name, type, attrs) { var F = form(fn); return '<input id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '" type="' + type + '" value="' + esc(F.v[name] == null ? '' : F.v[name]) + '"' + (attrs || '') + (F.err[name] ? ' aria-invalid="true"' : '') + '>'; }
+  function area(fn, name, rows, ph) { var F = form(fn); return '<textarea id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '" rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '"' + (F.err[name] ? ' aria-invalid="true"' : '') + '>' + esc(F.v[name] || '') + '</textarea>'; }
+  function pdfBox(fn, label) {
+    var F = form(fn), f = F.files.pdf, e = F.err.pdf;
+    return '<div class="field wide"><span class="lbl">' + esc(label) + '</span><span class="hint">PDF, up to ' + MAXMB + ' MB. Include your bank details on it.</span>' +
+      (f ? '<div class="file-chip">' + ic(I.doc, 22, '#0E3A5C') + '<span class="fn"><strong>' + esc(f.name) + '</strong><small>' + O.kb(f.size) + '</small></span><button type="button" class="btn btn-line btn-sm" data-a="rmpdf" data-f="' + fn + '">Remove</button></div>'
+        : '<div class="drop" data-adrop="' + fn + '">' + ic(I.up, 22, '#0E7FA3') + '<label class="btn btn-line btn-sm" for="af-' + fn + '-pdf">Choose PDF</label><span>or drag it here</span><input class="sr-only" id="af-' + fn + '-pdf" type="file" accept=".pdf,application/pdf" data-afile="' + fn + '"' + (e ? ' aria-invalid="true"' : '') + '></div>') +
+      '<span class="err" role="alert"' + (e ? '' : ' hidden') + '>' + esc(e || '') + '</span></div>';
+  }
+  function fAlert(fn) { var F = form(fn); return F.msg ? '<div class="form-alert" role="alert" tabindex="-1" id="a-alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(F.msg) + '</span></div>' : ''; }
+  function sbtn(fn, label, cls, act) { var s = form(fn).status === 'sending'; return '<button type="' + (act ? 'button' : 'submit') + '" class="btn ' + (cls || 'btn-red') + '"' + (act ? ' data-a="' + act + '" data-f="' + fn + '"' : '') + (s ? ' disabled aria-busy="true"><span class="spin" aria-hidden="true"></span>Saving…' : '>' + label) + '</button>'; }
+  function kv(k, v) { return v === '' || v == null ? '' : '<div class="kv"><span>' + esc(k) + '</span><strong>' + v + '</strong></div>'; }
+  function blk(title, inner, cls) { return '<section class="card a-blk ' + (cls || '') + '"><h2>' + title + '</h2>' + inner + '</section>'; }
+  function fileBtn(id, label) { return id ? '<button type="button" class="btn btn-line btn-sm" data-a="file" data-id="' + esc(id) + '">' + ic(I.doc, 16) + esc(label || 'Open') + '</button>' : ''; }
+
+  function quoteForm(o, replacing) {
+    var fn = 'quote', F = form(fn), days = parseInt((A.settings && A.settings.quoteValidDays) || '14', 10) || 14;
+    if (F.v.validUntil == null) F.v.validUntil = O.addDays(days);
+    return '<form data-af="quote" class="stack" style="gap:16px" novalidate>' + fAlert(fn) + '<div class="fields">' + field(fn, 'quoteNo', 'Quotation number', inp(fn, 'quoteNo', 'text', ' placeholder="QT-0012"')) +
+      field(fn, 'total', 'Quotation total (RM)', inp(fn, 'total', 'number', ' step="0.01" min="0.01" placeholder="1380.00"'), 'Student\'s budget: ' + rm(o.budget)) +
+      field(fn, 'validUntil', 'Valid until', inp(fn, 'validUntil', 'date', ' min="' + O.today() + '"'), 'If the student doesn\'t accept by then, the order closes.') + pdfBox(fn, 'Quotation PDF') + '</div>' +
+      '<div class="btnrow">' + sbtn(fn, ic(I.up, 18) + (replacing ? 'Replace and resend' : 'Upload and send to student')) + '</div></form>';
+  }
+  function invoiceForm(o, replacing) {
+    var fn = 'invoice', F = form(fn), total = Number(o.quoteTotal) || 0;
+    if (F.v.amountDue == null) F.v.amountDue = (o.plan === 'deposit' ? total / 2 : total).toFixed(2);
+    return '<form data-af="invoice" class="stack" style="gap:16px" novalidate>' + fAlert(fn) + '<div class="fields">' + field(fn, 'invoiceNo', 'Invoice number', inp(fn, 'invoiceNo', 'text', ' placeholder="INV-0031"')) +
+      field(fn, 'amountDue', 'Amount due now (RM)', inp(fn, 'amountDue', 'number', ' step="0.01" min="0.01"'), o.plan === 'deposit' ? '50% of ' + rm(total) : 'Full payment of ' + rm(total)) +
+      field(fn, 'dueDate', 'Due date', inp(fn, 'dueDate', 'date', ' min="' + O.today() + '"'), 'Optional') + pdfBox(fn, 'Invoice PDF') + '</div>' +
+      '<div class="btnrow">' + sbtn(fn, ic(I.up, 18) + (replacing ? 'Replace and resend' : 'Upload and send to student')) + '</div></form>';
+  }
+  function nextStep(o, pays) {
+    var pending = pays.filter(function (p) { return p.status === 'Pending'; });
+    var out = '';
+    pending.forEach(function (p) {
+      var fn = 'pay-' + p.id;
+      out += blk('Next step: verify payment', '<div class="stat3"><div>' + kv('Payment for', esc({ deposit: '50% deposit', full: 'Full payment', balance: 'Balance' }[p.kind] || p.kind)) + '</div><div>' + kv('Amount paid', '<span class="big">' + rm(p.amount) + '</span>') + '</div><div>' + kv('Paid on', esc(d(p.paidDate))) + '</div></div>' +
+        '<div class="btnrow">' + fileBtn(p.fileId, 'Open receipt') + '</div><p class="muted">Check the amount against the bank statement. Verifying emails the student' + (o.status === 'INVOICED' ? ' to collect the Product Order Confirmation.' : '.') + '</p>' +
+        fAlert(fn) + field(fn, 'note', 'Note', area(fn, 'note', 2, 'Needed if you ask for a new receipt'), '', true) +
+        '<div class="btnrow">' + sbtn(fn, ic(I.check, 18, '#fff') + 'Verify payment', 'btn-navy', 'verify') + sbtn(fn, 'Ask for a new receipt', 'btn-line', 'rejectpay') + '</div>', 'next');
+    });
+    if (pending.length) return out;
+    var st = o.status;
+    if (st === 'NEW') return blk('Next step: review the request', '<p class="muted">Check the design and purpose. Approve if it can be produced under the UPSI name.</p>' + fAlert('review') +
+      field('review', 'note', 'Note to the student', area('review', 'note', 2, 'Required if you don\'t approve'), '', true) +
+      '<div class="btnrow">' + sbtn('review', ic(I.check, 18, '#fff') + 'Approve', 'btn-navy', 'approve') + sbtn('review', 'Don\'t approve', 'btn-line', 'reject') + '</div>', 'next');
+    if (st === 'APPROVED') return blk('Next step: send the quotation', quoteForm(o, false), 'next');
+    if (st === 'QUOTED') return blk('Waiting for the student', '<p class="muted">Quotation ' + esc(o.quoteNo) + ' (' + rm(o.quoteTotal) + ') was sent on ' + esc(d(o.quoteSentAt)) + '. Valid until <strong>' + esc(d(o.quoteValidUntil)) + '</strong>.</p>' +
+      (A.open.quote ? quoteForm(o, true) : '<div class="btnrow"><button type="button" class="btn btn-line btn-sm" data-a="toggle" data-v="quote">Replace quotation</button></div>'));
+    if (st === 'ACCEPTED') return blk('Next step: upload the invoice', '<p class="muted">' + esc(o.acceptedName) + ' accepted on ' + esc(d(o.acceptedAt)) + ' and chose <strong>' + (o.plan === 'deposit' ? '50% deposit' : 'full payment') + '</strong>.</p>' + invoiceForm(o, false), 'next');
+    if (st === 'INVOICED') return blk('Waiting for payment', '<p class="muted">Invoice ' + esc(o.invoiceNo) + ' for ' + rm(o.amountDue) + ' was sent on ' + esc(d(o.invoiceSentAt)) + '. The student uploads the receipt on their order page.</p>' +
+      (A.open.invoice ? invoiceForm(o, true) : '<div class="btnrow"><button type="button" class="btn btn-line btn-sm" data-a="toggle" data-v="invoice">Replace invoice</button></div>'));
+    var bal = Number(o.balanceDue) > 0 ? Number(o.balanceDue) : 0;
+    var balHtml = bal ? '<div class="notice-bal"><div class="row">' + ic(I.bell, 20, '#7A4B00') + '<div><strong>Balance pending: ' + rm(bal) + '</strong><span>' + (o.lastReminder ? 'Last reminder ' + esc(d(o.lastReminder)) + '. ' : '') + 'Students get an automatic email reminder every ' + esc((A.settings && A.settings.reminderDays) || '3') + ' days.</span></div></div>' +
+      '<button type="button" class="btn btn-line btn-sm" data-a="remind">Send a reminder now</button></div>' : '';
+    if (st === 'CONFIRMED') return blk('Payment verified', '<p class="muted">The student has been told to collect the Product Order Confirmation.</p>' + balHtml + fAlert('status') + '<div class="btnrow">' + sbtn('status', 'Mark in production', 'btn-navy', 'production') + sbtn('status', 'Mark ready for collection', 'btn-line', 'ready') + '</div>', 'next');
+    if (st === 'PRODUCTION') return blk('In production', balHtml + fAlert('status') + '<div class="btnrow">' + sbtn('status', 'Mark ready for collection', 'btn-navy', 'ready') + '</div><p class="muted">The student gets an email when you mark it ready.</p>', 'next');
+    if (st === 'READY') return blk('Ready for collection', balHtml + fAlert('status') + '<div class="btnrow">' + (bal ? '<button type="button" class="btn btn-navy" disabled>Mark completed</button><span class="muted">Available once the balance is verified.</span>' : sbtn('status', 'Mark completed', 'btn-navy', 'complete')) + '</div>', 'next');
+    if (st === 'COMPLETED') return blk('Completed', '<p class="muted">This order is complete and fully paid.</p>');
+    return blk('Closed – ' + esc(O.statusLabel(st, 'en')), o.closeReason ? '<p class="muted"><strong>Reason:</strong> ' + esc(o.closeReason) + '</p>' : '');
+  }
+  function pageOrder(ref) {
+    var D = A.detail;
+    if (!D || D.order.ref !== ref) { if (!A.loading && !A.error) setTimeout(function () { loadOrder(ref); }, 0); }
+    if (!D || D.order.ref !== ref) return shell('list', topbar('<a href="#/">Orders</a> / ' + esc(ref), esc(ref)) + (A.error ? '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="reload">Try again</button>' : '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading order…</div>'));
+    if (!A.settings && !A.settingsLoading) { A.settingsLoading = true; call('settingsGet').then(function (out) { A.settings = out.settings; render(); }).catch(function () {}); }
+    var o = D.order, pays = D.payments || [], st = O.STATUS[o.status] || {};
+    var open = OPEN.indexOf(o.status) >= 0;
+    var pcard = pays.length ? blk('Payments', pays.map(function (p) {
+      var k = p.status === 'Verified' ? 'ok' : p.status === 'Rejected' ? 'grey' : 'pay';
+      return '<div class="doc-row"><span class="dt"><strong>' + esc({ deposit: '50% deposit', full: 'Full payment', balance: 'Balance' }[p.kind] || p.kind) + ' · ' + rm(p.amount) + '</strong><small>Paid ' + esc(d(p.paidDate)) + (p.checkedBy ? ' · checked by ' + esc(p.checkedBy) : '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></span>' + O.chip(p.status, k) + fileBtn(p.fileId, 'Receipt') + '</div>';
+    }).join('') + '<div class="kv-row">' + kv('Quotation total', rm(o.quoteTotal)) + kv('Paid', rm(o.paidTotal)) + kv('Balance', rm(o.balanceDue || 0)) + '</div>') : '';
+    var docs = (o.quoteFileId ? '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>Quotation ' + esc(o.quoteNo) + '</strong><small>' + rm(o.quoteTotal) + ' · sent ' + esc(d(o.quoteSentAt)) + ' · valid until ' + esc(d(o.quoteValidUntil)) + '</small></span>' + fileBtn(o.quoteFileId) + '</div>' : '') +
+      (o.invoiceFileId ? '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>Invoice ' + esc(o.invoiceNo) + '</strong><small>' + rm(o.amountDue) + ' due now · sent ' + esc(d(o.invoiceSentAt)) + '</small></span>' + fileBtn(o.invoiceFileId) + '</div>' : '');
+    var request = '<div class="stat3 six">' + [['Product', esc(o.product)], ['Quantity', esc(o.quantity) + ' pieces'], ['Budget', rm(o.budget)], ['Needed by', esc(d(o.neededBy))], ['Purpose', esc(o.purpose)], ['Payment plan', o.plan ? (o.plan === 'deposit' ? '50% deposit' : 'Full payment') + ' (chosen)' : (o.planPref === 'deposit' ? '50% deposit' : 'Full payment') + ' (preferred)']].map(function (x) { return '<div>' + kv(x[0], x[1]) + '</div>'; }).join('') + '</div>' +
+      (o.sizes ? kv('Sizes', esc(o.sizes)) : '') + (o.notes ? kv('Student\'s notes', esc(o.notes)) : '') +
+      (o.designFiles || []).map(function (f) { return '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(f.name) + '</strong><small>Design file</small></span>' + fileBtn(f.id) + '</div>'; }).join('') +
+      (o.reviewedBy ? '<p class="muted">' + (o.status === 'REJECTED' ? 'Not approved' : 'Approved') + ' by ' + esc(o.reviewedBy) + (o.reviewNote ? ' – ' + esc(o.reviewNote) : '') + '</p>' : '');
+    var nf = form('notes'); if (nf.v.ref !== o.ref) { nf.v = { ref: o.ref, pic: o.pic || '', adminNotes: o.adminNotes || '' }; }
+    var acts = (D.activity || []).map(function (a) { return '<li><span class="adot"></span><span class="at"><strong>' + esc(a.action) + '</strong><small>' + esc(a.who) + (a.detail ? ' · ' + esc(a.detail) : '') + (String(a.public) === 'true' ? '' : ' · admins only') + '</small></span><span class="aw">' + esc(d(a.time)) + '</span></li>'; }).join('');
+    var body = topbar('<a href="#/">Orders</a> / ' + esc(o.ref), esc(o.ref) + ' ' + O.chip(O.statusLabel(o.status, 'en'), st.kind),
+      '<button type="button" class="btn btn-line btn-sm" data-a="copylink">' + ic(I.link, 16) + 'Copy student\'s link</button><button type="button" class="btn btn-line btn-sm" data-a="reload">Refresh</button>') +
+      (st.step >= 0 ? '<div class="card a-blk">' + O.tracker(o.status, 'en') + '</div>' : '') +
+      '<div class="track-grid"><div class="stack" style="gap:20px">' + nextStep(o, pays) + pcard + (docs ? blk('Quotation and invoice', docs) : '') + blk('Request and design', request) + '</div>' +
+      '<aside class="stack" style="gap:20px">' + blk('Student', kv('Name', esc(o.name)) + kv('Matric / staff no.', esc(o.matric)) + kv('Organisation', esc(o.org) + (o.position ? ' · ' + esc(o.position) : '')) +
+        kv('Phone', '<a href="tel:' + esc(String(o.phone).replace(/[^\d+]/g, '')) + '">' + esc(o.phone) + '</a>') + kv('Email', '<a href="mailto:' + esc(o.email) + '">' + esc(o.email) + '</a>') + kv('Submitted', esc(d(o.created))), 'kvs') +
+      blk('PIC and notes', '<form data-af="notes" class="stack" style="gap:12px">' + field('notes', 'pic', 'Assigned PIC', inp('notes', 'pic', 'text', ' placeholder="Name of the PIC"')) + field('notes', 'adminNotes', 'Internal notes', area('notes', 'adminNotes', 3, 'Only admins see this')) + sbtn('notes', 'Save', 'btn-line') + '</form>') +
+      blk('Activity', acts ? '<ol class="acts">' + acts + '</ol>' : '<p class="muted">No activity yet.</p>') +
+      (open ? blk('Cancel order', '<p class="muted">Use only if MPP Inc can\'t go ahead. The student is emailed the reason.</p>' + (A.open.cancel ? fAlert('cancel') + field('cancel', 'note', 'Reason for the student', area('cancel', 'note', 2)) + '<div class="btnrow">' + sbtn('cancel', 'Cancel this order', 'btn-red', 'cancel') + '<button type="button" class="btn btn-line btn-sm" data-a="toggle" data-v="cancel">Keep order</button></div>' : '<button type="button" class="linkbtn danger" data-a="toggle" data-v="cancel">Cancel this order…</button>')) : '') +
+      '</aside></div>';
+    return shell('list', body);
+  }
+
+  /* ---------------------------------------------------------------- settings */
+  var SETTINGS = [['collectPoint', 'Collection point', 'Where students collect the Product Order Confirmation and their order.'], ['collectHours', 'Opening hours', ''], ['mapsLink', 'Google Maps link', 'Optional'],
+    ['reviewTime_en', 'Review time (English)', 'Shown to students, e.g. "within a week".'], ['reviewTime_ms', 'Review time (Malay)', 'e.g. "dalam tempoh seminggu".'],
+    ['quoteValidDays', 'Quotation valid for (days)', 'Default when you upload a quotation.'], ['reminderDays', 'Remind about unpaid balance every (days)', 'Email reminders for 50% deposit orders.']];
+  function pageSettings() {
+    var F = form('settings');
+    if (!A.settings && !A.settingsLoading) { A.settingsLoading = true; call('settingsGet').then(function (out) { A.settings = out.settings; A.settingsLoading = false; render(); }).catch(function (err) { A.settingsLoading = false; A.error = errText(err); render(); }); }
+    if (A.settings && !F.v._loaded) { SETTINGS.forEach(function (s) { F.v[s[0]] = A.settings[s[0]] || ''; }); F.v._loaded = true; }
+    var body = topbar('Admin / Order settings', 'Order settings') + '<p class="muted">Shown to students on the website and in emails. Bank details are not stored here – they appear on the quotation and invoice PDFs you upload.</p>';
+    body += !A.settings ? '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>' : '<form class="card pay-form" data-af="settings" novalidate>' + fAlert('settings') + '<div class="fields">' +
+      SETTINGS.map(function (s) { return field('settings', s[0], s[1], inp('settings', s[0], /Days$/.test(s[0]) ? 'number' : s[0] === 'mapsLink' ? 'url' : 'text', /Days$/.test(s[0]) ? ' min="1" step="1"' : ''), s[2], s[0] === 'collectPoint'); }).join('') +
+      '</div>' + sbtn('settings', ic(I.check, 18, '#fff') + 'Save settings', 'btn-navy') + '</form>';
+    return shell('settings', body);
+  }
+
+  /* ---------------------------------------------------------------- actions */
+  function act(fn, action, payload, okMsg, validate) {
+    var F = form(fn);
+    F.err = validate ? validate(F) : {};
+    if (Object.keys(F.err).length) { F.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
+    F.status = 'sending'; F.msg = ''; render();
+    var files = F.files.pdf ? O.readFile(F.files.pdf).then(function (x) { return { file: x }; }) : Promise.resolve({});
+    files.then(function (extra) { return call(action, Object.assign({ ref: A.detail && A.detail.order.ref }, payload(F), extra)); }).then(function (out) {
+      delete A.forms[fn]; if (out.order) A.detail = out; A.open = {}; A.list = null; toast(okMsg);
+    }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); focus('#a-alert'); });
+  }
+  function toast(msg) { A.toast = msg; render(); window.scrollTo(0, 0); clearTimeout(toast.t); toast.t = setTimeout(function () { A.toast = ''; render(); }, 4000); }
+  function req(names) { return function (F) { var e = {}; names.forEach(function (n) { if (!String(F.v[n] || '').trim()) e[n] = 'Fill in this field.'; }); return e; }; }
+  function withPdf(names) { return function (F) { var e = req(names)(F); if (!F.files.pdf) e.pdf = 'Attach the PDF.'; return e; }; }
+  function focus(sel) { setTimeout(function () { var el = document.querySelector(sel); if (el) el.focus(); }, 0); }
+
+  document.addEventListener('submit', function (e) {
+    var n = e.target.getAttribute('data-af'); if (!n) return;
+    e.preventDefault();
+    if (form(n).status === 'sending') return;
+    if (n === 'login') doLogin();
+    else if (n === 'quote') act('quote', 'quote', function (F) { return { quoteNo: F.v.quoteNo, total: F.v.total, validUntil: F.v.validUntil }; }, 'Quotation sent to the student.', withPdf(['quoteNo', 'total']));
+    else if (n === 'invoice') act('invoice', 'invoice', function (F) { return { invoiceNo: F.v.invoiceNo, amountDue: F.v.amountDue, dueDate: F.v.dueDate }; }, 'Invoice sent to the student.', withPdf(['invoiceNo', 'amountDue']));
+    else if (n === 'notes') act('notes', 'save', function (F) { return { pic: F.v.pic, adminNotes: F.v.adminNotes }; }, 'Saved.');
+    else if (n === 'settings') {
+      var F = form('settings'); F.status = 'sending'; F.msg = ''; render();
+      var vals = {}; SETTINGS.forEach(function (s) { vals[s[0]] = F.v[s[0]]; });
+      call('settingsSave', { settings: vals }).then(function (out) { A.settings = out.settings; delete A.forms.settings; toast('Settings saved.'); }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a'), fn = b.getAttribute('data-f');
+    if (a === 'menu') { A.menu = !A.menu; render(); }
+    else if (a === 'signout') signOut(false);
+    else if (a === 'refresh') { A.list = null; loadList(); }
+    else if (a === 'reload') loadOrder(view().ref, true);
+    else if (a === 'filter') { A.filter = A.filter === b.getAttribute('data-v') && /^[A-Z]/.test(A.filter) ? 'action' : b.getAttribute('data-v'); render(); }
+    else if (a === 'toggle') { var v = b.getAttribute('data-v'); A.open[v] = !A.open[v]; render(); }
+    else if (a === 'rmpdf') { delete form(fn).files.pdf; render(); }
+    else if (a === 'approve') act('review', 'review', function (F) { return { decision: 'approve', note: F.v.note || '' }; }, 'Approved. The student has been emailed.');
+    else if (a === 'reject') act('review', 'review', function (F) { return { decision: 'reject', note: F.v.note }; }, 'Marked as not approved. The student has been emailed.', req(['note']));
+    else if (a === 'verify' || a === 'rejectpay') act(fn, 'payment', function (F) { return { paymentId: fn.slice(4), decision: a === 'verify' ? 'verify' : 'reject', note: F.v.note || '' }; }, a === 'verify' ? 'Payment verified. The student has been emailed.' : 'The student has been asked for a new receipt.', a === 'rejectpay' ? req(['note']) : null);
+    else if (a === 'production' || a === 'ready' || a === 'complete') act('status', 'status', function () { return { status: { production: 'PRODUCTION', ready: 'READY', complete: 'COMPLETED' }[a] }; }, { production: 'Marked in production.', ready: 'Marked ready. The student has been emailed.', complete: 'Order completed.' }[a]);
+    else if (a === 'cancel') act('cancel', 'status', function (F) { return { status: 'CANCELLED', note: F.v.note }; }, 'Order cancelled. The student has been emailed.', req(['note']));
+    else if (a === 'remind') { b.disabled = true; call('remind', { ref: A.detail.order.ref }).then(function (out) { A.detail = out; toast('Reminder sent.'); }).catch(function (err) { b.disabled = false; window.alert(errText(err)); }); }
+    else if (a === 'copylink') {
+      var link = A.detail && A.detail.trackLink;
+      var done = function () { toast('Student\'s private link copied. Share it only with the student.'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy the link:', link); }); else window.prompt('Copy the link:', link);
+    }
+    else if (a === 'file') {
+      var win = null; try { win = window.open('', '_blank'); if (win) win.document.write('<p style="font-family:sans-serif;padding:24px">Opening…</p>'); } catch (x) { win = null; }
+      var label = b.innerHTML; b.disabled = true; b.textContent = 'Opening…';
+      call('file', { ref: A.detail.order.ref, fileId: b.getAttribute('data-id') }).then(function (out) { O.openFile(out, win); }).catch(function (err) { if (win) win.close(); window.alert(errText(err)); })
+        .then(function () { b.disabled = false; b.innerHTML = label; });
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.hasAttribute && t.hasAttribute('data-a-search')) { A.q = t.value; var pos = t.selectionStart; render(); var s = document.getElementById('a-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } return; }
+    var spec = t.getAttribute && t.getAttribute('data-f'); if (!spec || t.tagName === 'BUTTON') return;
+    var p = spec.split(':'), F = form(p[0]); F.v[p[1]] = t.value;
+    if (F.err[p[1]]) { delete F.err[p[1]]; t.removeAttribute('aria-invalid'); }
+  });
+  function setPdf(fn, file) {
+    var F = form(fn), bad = file ? O.checkFile(file, MAXMB, true) : '';
+    if (bad) F.err.pdf = bad === 'size' ? 'This file is larger than ' + MAXMB + ' MB.' : 'Use a PDF file.'; else if (file) { F.files.pdf = file; delete F.err.pdf; }
+    render();
+  }
+  document.addEventListener('change', function (e) { var fn = e.target.getAttribute && e.target.getAttribute('data-afile'); if (fn) setPdf(fn, e.target.files[0]); });
+  ['dragover', 'dragleave', 'drop'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var z = e.target.closest && e.target.closest('[data-adrop]'); if (!z) return;
+      e.preventDefault(); if (type === 'dragover') z.classList.add('over'); else z.classList.remove('over');
+      if (type === 'drop' && e.dataTransfer.files[0]) setPdf(z.getAttribute('data-adrop'), e.dataTransfer.files[0]);
+    });
+  });
+  window.addEventListener('hashchange', function () { A.menu = false; A.error = ''; var v = view(); if (v.v === 'list') { A.list = null; } render(); window.scrollTo(0, 0); });
+
+  var lastView = '';
+  function render() {
+    var root = document.getElementById('admin');
+    if (!A.session) { root.innerHTML = pageLogin(); document.title = 'Admin sign in – MPP Inc'; return; }
+    var v = view();
+    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : pageList();
+    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : 'Orders') + ' – MPP Inc Admin';
+    var key = v.v + (v.ref || ''); if (key !== lastView) { lastView = key; var h = document.querySelector('.a-head h1'); if (h) { h.setAttribute('tabindex', '-1'); } }
+  }
+  render();
+})();

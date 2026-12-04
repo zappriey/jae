@@ -1,17 +1,19 @@
 # MPP Inc Official Portal – setup guide
 
-The website reads its content from a Google Sheet. Admins update the Sheet; the website shows the changes. There is no database or server to run.
+The website reads its content from a Google Sheet. Admins update the Sheet; the website shows the changes.
+Orders (Request a Quote → quotation → invoice → payment → production) run on a small Google Apps Script with a private Google Sheet as the database – see `apps-script/SETUP.md`.
 
 ## What's in this folder
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The website (Home, About, Catalogue, Terms & Conditions, Forms) |
-| `config.js` | **The only file you edit**: paste your Google Sheet ID here |
+| `index.html` | The website (Home, Catalogue, About, Terms & Conditions, plus Request a Quote and Track my order) |
+| `admin.html` | Admin page for orders: review, quotations, invoices, payments, order settings |
+| `config.js` | **The only file you edit**: your content Sheet ID and the order system's web app URL |
 | `content.js` | Built-in content, used until the Sheet is connected or if Google can't be reached |
-| `app.js`, `styles.css` | How the site works and looks – no need to edit |
+| `app.js`, `orders.js`, `orders-common.js`, `admin.js`, `styles.css`, `admin.css` | How the site works and looks – no need to edit |
 | `assets/` | Logos, photos and the two Terms PDFs |
-| `apps-script/` | `Code.gs` + `SETUP.md` – receives payment submissions (invoice + receipt) for the PICs |
+| `apps-script/` | `Code.gs` + `SETUP.md` – the order system (database, emails, files) |
 
 ## 1. Set up the Google Sheet (once)
 
@@ -39,12 +41,10 @@ You only need to re-upload the website if you change `config.js` or the files in
 
 In Google Sites: **Insert → Embed → By URL**, paste the website's address, choose the full-page option and stretch the box to fill the page.
 
-## Payment submissions (Submit Payment page)
+## Orders (Request a Quote and Track my order)
 
-Customers upload their invoice and payment receipt on the **Submit Payment** page. The files go to a private Drive folder, the PICs are emailed, and the customer gets a reference number.
-Follow `apps-script/SETUP.md`, then paste the web app address into `SUBMIT_URL` in `config.js`. Until then, the page asks customers to email their documents instead.
-
-The bank account text and the verification time shown on that page are in the Sheet's **Text** tab (`pay.account`, `pay.verify`).
+Students choose a product in the **Catalogue** and press **Request a quote**. They don't sign in: they get a reference number and a private link to their order page by email, and can also find their order with the reference number and their email under **Track my order** (footer).
+Follow `apps-script/SETUP.md`, then paste the web app address into `API_URL` in `config.js`. Until then, the forms ask students to contact MPP Inc instead.
 
 ## Photos and PDFs in the Sheet
 
@@ -58,7 +58,8 @@ The website turns Drive links into image and download links automatically.
 
 ## Admin login
 
-The footer's **Admin login** link opens the Google Sheet. Only people you added as Editors can change anything; everyone else can only view.
+The footer's **Admin login** link opens `admin.html`, where admins handle orders with the admin password (set in Apps Script).
+Website text, products and photos are still edited in the content Google Sheet. The Sheet's old `Documents` rows for forms and the `pay.*` texts are no longer used.
 
 ## Good to know
 

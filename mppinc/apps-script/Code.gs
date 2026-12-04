@@ -1,175 +1,636 @@
 /**
- * MPP Inc – payment submission receiver (Google Apps Script)
+ * MPP Inc – Order system (Request a Quote → Quotation → Invoice → Payment → Production)
  *
- * Receives invoices and payment receipts from the website's "Submit Payment" page,
- * saves the files to a private Google Drive folder, logs each submission in this
- * spreadsheet, emails the PICs, and sends the customer a reference number.
+ * One Google Apps Script web app that:
+ *  - receives quote requests from the website (no sign-in; students track with a private link),
+ *  - lets admins review, upload quotations and invoices, verify payments (admin page, password),
+ *  - stores everything in a PRIVATE Google Sheet (tabs Orders, Payments, Activity, Settings)
+ *    and a PRIVATE Drive folder (one sub-folder per order),
+ *  - emails the student and the PICs at each step, and once a day expires old quotations
+ *    and reminds students with a pending balance.
  *
- * Setup (once) – full steps are in SETUP.md:
- *   1. Create a NEW, private Google Sheet called "MPP Inc Payment Submissions".
- *      Do NOT use the public website content Sheet – submissions contain personal data.
- *   2. Extensions > Apps Script, paste this file, fill in CONFIG below, save.
- *   3. Run setup() once and allow the permissions it asks for.
- *   4. Deploy > New deployment > Web app: Execute as "Me", Who has access "Anyone".
- *   5. Paste the web app URL into SUBMIT_URL in the website's config.js.
- * After any change to this code: Deploy > Manage deployments > Edit > Version: New version.
+ * Setup: see SETUP.md. After any change: Deploy → Manage deployments → Edit → New version → Deploy.
  */
-const CONFIG = {
-  // PIC / admin emails that receive a notification for every submission (comma-separated).
+
+var CONFIG = {
+  // PIC / admin emails that get notifications, separated by commas.
   NOTIFY_EMAILS: 'pic@example.com',
-  // Drive folder for uploaded files. Leave empty and setup() creates a private one.
+  // Full address of the website, used for links in emails (no # at the end).
+  SITE_URL: 'https://zappriey.github.io/jae/mppinc/',
+  // Leave empty: setup() creates a private folder. Or paste an existing private folder ID.
   FOLDER_ID: '',
-  // Send the customer a confirmation email with their reference number.
-  SEND_CONFIRMATION: true,
-  // Maximum size of each file in MB (keep the same as MAX_FILE_MB in config.js).
+  // Largest file a student or admin may upload, in MB (keep the same as MAX_FILE_MB in config.js).
   MAX_FILE_MB: 5,
-  // Most submissions accepted from one email address per hour (spam protection).
-  MAX_PER_HOUR: 5,
-  SHEET_NAME: 'Submissions',
-  ORG_NAME: 'MPP Inc UPSI'
+  // Most design files per request.
+  MAX_DESIGN_FILES: 3,
+  // Most quote requests per email address per hour.
+  MAX_REQUESTS_PER_HOUR: 3,
+  // How long an admin stays signed in, in hours (6 at most).
+  ADMIN_SESSION_HOURS: 6
 };
 
-const HEADERS = ['Submitted at', 'Reference', 'Status', 'Payment for', 'Amount (RM)', 'Payment date', 'Method',
-  'Invoice / quotation no.', 'Product', 'Name', 'Phone', 'Email', 'Organisation', 'Matric / staff no.', 'Notes',
-  'Invoice file', 'Receipt file', 'Folder', 'Language', 'Checked by', 'PIC remarks'];
-const STATUSES = ['New', 'Verified', 'Needs follow-up', 'Rejected', 'Completed'];
-const TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
-const PAY_LABEL = { deposit: '50% deposit', balance: 'Balance payment', full: 'Full payment' };
-const METHOD_LABEL = { transfer: 'Online transfer', duitnow: 'DuitNow QR', cash: 'Cash deposit', other: 'Other' };
+/* ======================================================================= statuses */
+var ST = {
+  NEW: 'NEW',               // submitted, waiting for MPP review
+  APPROVED: 'APPROVED',     // approved for production under the UPSI name, quotation being prepared
+  REJECTED: 'REJECTED',     // not approved
+  QUOTED: 'QUOTED',         // quotation sent, waiting for the student
+  ACCEPTED: 'ACCEPTED',     // student accepted, waiting for invoice
+  INVOICED: 'INVOICED',     // invoice sent, waiting for payment
+  CONFIRMED: 'CONFIRMED',   // first payment verified – collect Product Order Confirmation
+  PRODUCTION: 'PRODUCTION', // in production
+  READY: 'READY',           // ready for collection
+  COMPLETED: 'COMPLETED',   // collected, fully paid
+  DECLINED: 'DECLINED',     // student declined the quotation – order cancelled
+  WITHDRAWN: 'WITHDRAWN',   // student withdrew before a quotation
+  EXPIRED: 'EXPIRED',       // quotation not answered in time
+  CANCELLED: 'CANCELLED'    // cancelled by MPP Inc
+};
+var CLOSED = [ST.REJECTED, ST.COMPLETED, ST.DECLINED, ST.WITHDRAWN, ST.EXPIRED, ST.CANCELLED];
 
-/** Run once from the editor: creates the Submissions tab, status menu and upload folder. */
+var COLS = {
+  Orders: ['ref', 'token', 'created', 'updated', 'status', 'lang', 'name', 'matric', 'phone', 'email', 'org', 'position',
+    'product', 'quantity', 'budget', 'neededBy', 'purpose', 'sizes', 'planPref', 'notes', 'designFiles',
+    'reviewedBy', 'reviewNote', 'quoteNo', 'quoteTotal', 'quoteValidUntil', 'quoteFileId', 'quoteFileName', 'quoteSentAt',
+    'plan', 'acceptedName', 'acceptedAt', 'invoiceNo', 'amountDue', 'invoiceDueDate', 'invoiceFileId', 'invoiceFileName', 'invoiceSentAt',
+    'paidTotal', 'balanceDue', 'closeReason', 'pic', 'adminNotes', 'lastReminder', 'folderId'],
+  Payments: ['id', 'ref', 'created', 'kind', 'amount', 'paidDate', 'fileId', 'fileName', 'status', 'checkedBy', 'checkedAt', 'note'],
+  Activity: ['time', 'ref', 'who', 'action', 'detail', 'public'],
+  Settings: ['key', 'value', 'about']
+};
+var DEFAULT_SETTINGS = [
+  ['collectPoint', 'MPP Inc Office, Student Centre, Sultan Azlan Shah Campus (KSAS), UPSI', 'Where students collect the Product Order Confirmation and their order'],
+  ['collectHours', '[Office hours]', 'Opening hours of the collection point'],
+  ['mapsLink', '', 'Google Maps link to the collection point (optional)'],
+  ['reviewTime_en', 'within a week', 'How long MPP Inc takes to review a request (English)'],
+  ['reviewTime_ms', 'dalam tempoh seminggu', 'How long MPP Inc takes to review a request (Malay)'],
+  ['quoteValidDays', '14', 'Days a quotation stays valid if the admin gives no date'],
+  ['reminderDays', '3', 'Days between email reminders for an unpaid balance']
+];
+
+/* ======================================================================= setup (run once) */
 function setup() {
-  const sheet = getSheet_();
-  if (!CONFIG.FOLDER_ID) {
-    const props = PropertiesService.getScriptProperties();
-    if (!props.getProperty('FOLDER_ID')) {
-      const folder = DriveApp.createFolder('MPP Inc Payment Submissions (files)');
-      props.setProperty('FOLDER_ID', folder.getId());
-      Logger.log('Created private folder: ' + folder.getUrl());
+  var props = PropertiesService.getScriptProperties();
+  var ss = db_(true);
+  Object.keys(COLS).forEach(function (name) {
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(COLS[name]);
+      sh.getRange(1, 1, 1, COLS[name].length).setFontWeight('bold').setBackground('#0E3A5C').setFontColor('#FFFFFF');
+      sh.setFrozenRows(1);
     }
+  });
+  var set = ss.getSheetByName('Settings');
+  if (set.getLastRow() === 1) DEFAULT_SETTINGS.forEach(function (r) { set.appendRow(r); });
+  var first = ss.getSheets()[0];
+  if (first.getName() === 'Sheet1' && first.getLastRow() === 0) ss.deleteSheet(first);
+  if (!CONFIG.FOLDER_ID && !props.getProperty('FOLDER_ID')) {
+    props.setProperty('FOLDER_ID', DriveApp.createFolder('MPP Inc Orders – private files').getId());
   }
-  Logger.log('Ready. Submissions are logged in: ' + sheet.getParent().getUrl());
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'daily') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('daily').timeBased().everyDays(1).atHour(9).create();
+  Logger.log('Orders sheet: ' + ss.getUrl());
+  Logger.log('Private folder: https://drive.google.com/drive/folders/' + folderId_());
+  Logger.log('Next: run setAdminPassword after typing a password in it.');
 }
 
-/** Lets you check the deployment in a browser: open the web app URL. */
-function doGet() {
-  return json_({ ok: true, service: 'MPP Inc payment submissions' });
+/** Type the admin password between the quotes, Run, then DELETE it from here and Save. */
+function setAdminPassword() {
+  var password = '';
+  if (password.length < 10) throw new Error('Use a password of at least 10 characters.');
+  PropertiesService.getScriptProperties().setProperty('ADMIN_HASH', hash_(password));
+  Logger.log('Admin password saved. Now delete it from the code and click Save.');
 }
+
+/* ======================================================================= web app entry */
+function doGet() { return json_({ ok: true, service: 'MPP Inc order system' }); }
 
 function doPost(e) {
-  const lock = LockService.getScriptLock();
+  var body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
+  var a = String(body.action || '');
   try {
-    const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (d.website) return json_({ ok: true, ref: 'MPP-0' });          // hidden spam trap was filled in
-    const problem = validate_(d);
-    if (problem) return json_({ ok: false, error: problem });
-    if (tooMany_(d.email)) return json_({ ok: false, error: 'Too many submissions from this email. Please try again later or contact the PIC.' });
-
-    lock.waitLock(20000);
-    const ref = makeRef_();
-    const root = DriveApp.getFolderById(folderId_());
-    const folder = root.createFolder(ref + ' – ' + clean_(d.name).slice(0, 60));
-    const invoice = saveFile_(folder, d.invoice, ref + ' Invoice');
-    const receipt = saveFile_(folder, d.receipt, ref + ' Receipt');
-
-    const sheet = getSheet_();
-    sheet.appendRow([new Date(), ref, 'New', PAY_LABEL[d.paymentType] || d.paymentType, Number(d.amount), d.paymentDate,
-      METHOD_LABEL[d.method] || d.method, d.quoteNo, d.product, d.name, d.phone, d.email, d.org, d.matric, d.notes,
-      invoice.getUrl(), receipt.getUrl(), folder.getUrl(), d.lang === 'ms' ? 'BM' : 'EN', '', ''].map(safeCell_));
-    lock.releaseLock();
-
-    notifyPic_(d, ref, invoice, receipt, folder, sheet);
-    let emailed = false;
-    if (CONFIG.SEND_CONFIRMATION) { try { confirmCustomer_(d, ref); emailed = true; } catch (err) { console.warn('Confirmation email failed: ' + err); } }
-    return json_({ ok: true, ref: ref, emailed: emailed });
+    if (PUBLIC[a]) return json_(PUBLIC[a](body));
+    if (ADMIN[a]) {
+      var who = session_(body.session);
+      if (!who) return json_({ ok: false, error: 'Your admin session has ended. Sign in again.', signin: true });
+      return json_(ADMIN[a](body, who));
+    }
+    return json_({ ok: false, error: 'Unknown action.' });
   } catch (err) {
-    console.error(err);
-    try { lock.releaseLock(); } catch (x) {}
-    return json_({ ok: false, error: 'Something went wrong on our side. Please try again in a few minutes.' });
+    if (!(err && err.userMessage)) console.error(err);
+    return json_({ ok: false, error: err && err.userMessage ? err.userMessage : 'Something went wrong. Please try again.' });
   }
 }
 
-/* ------------------------------------------------------------------ checks */
-function validate_(d) {
-  const need = ['quoteNo', 'name', 'phone', 'email', 'amount', 'paymentDate', 'paymentType'];
-  for (const k of need) if (!String(d[k] || '').trim()) return 'Missing field: ' + k;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return 'Email address is not valid.';
-  if (!/^\+?[0-9]{9,15}$/.test(String(d.phone).replace(/[\s()-]/g, ''))) return 'Phone number is not valid.';
-  if (!(parseFloat(d.amount) > 0)) return 'Amount is not valid.';
-  if (!PAY_LABEL[d.paymentType]) return 'Payment type is not valid.';
-  for (const k of ['invoice', 'receipt']) {
-    const f = d[k];
-    if (!f || !f.data) return 'Missing file: ' + k;
-    if (TYPES.indexOf(f.type) < 0) return 'Files must be PDF, JPG or PNG.';
-    if (f.data.length * 0.75 > CONFIG.MAX_FILE_MB * 1048576) return 'Each file must be under ' + CONFIG.MAX_FILE_MB + ' MB.';
+/* ======================================================================= public actions */
+var PUBLIC = {
+  settings: function () { return { ok: true, settings: publicSettings_() }; },
+
+  submit: function (b) {
+    if (b.website) return { ok: true, ref: 'ORD-0000-000', token: 'x' }; // honeypot: quietly ignore bots
+    var v = {
+      name: str_(b.name, 120), matric: str_(b.matric, 40), phone: str_(b.phone, 30), email: str_(b.email, 120).toLowerCase(),
+      org: str_(b.org, 160), position: str_(b.position, 80), product: str_(b.product, 80), quantity: parseInt(b.quantity, 10),
+      budget: num_(b.budget), neededBy: str_(b.neededBy, 10), purpose: str_(b.purpose, 300), sizes: str_(b.sizes, 500),
+      planPref: b.planPref === 'deposit' ? 'deposit' : 'full', notes: str_(b.notes, 1000), lang: b.lang === 'ms' ? 'ms' : 'en'
+    };
+    ['name', 'matric', 'phone', 'email', 'org', 'product', 'purpose', 'neededBy'].forEach(function (k) { if (!v[k]) fail_('Fill in all required fields.'); });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) fail_('Enter a valid email.');
+    if (!(v.quantity >= 1 && v.quantity <= 100000)) fail_('Enter the quantity.');
+    if (!(v.budget > 0)) fail_('Enter your budget.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.neededBy)) fail_('Enter the date you need the products.');
+    if (!b.declare || !b.consent) fail_('Tick both declarations.');
+    var files = (b.files || []).slice(0, CONFIG.MAX_DESIGN_FILES);
+    if (!files.length) fail_('Attach your design.');
+    files.forEach(checkFile_);
+    if (tooMany_('req_' + v.email, CONFIG.MAX_REQUESTS_PER_HOUR) || tooMany_('req_all', 60)) fail_('Too many requests. Please try again in an hour.');
+
+    return locked_(function () {
+      var ref = nextRef_();
+      var folder = DriveApp.getFolderById(folderId_()).createFolder(ref + ' – ' + v.name);
+      var saved = files.map(function (f, i) { var file = saveFile_(folder, f, 'Design ' + (i + 1)); return { id: file.getId(), name: file.getName() }; });
+      var now = new Date();
+      var o = Object.assign(v, {
+        ref: ref, token: 'k' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8),
+        created: now, updated: now, status: ST.NEW, designFiles: JSON.stringify(saved), folderId: folder.getId(), paidTotal: 0, balanceDue: ''
+      });
+      insert_('Orders', o);
+      log_(ref, o.name, 'Request submitted', v.product + ' × ' + v.quantity, true);
+      mailStudent_(o, 'submitted');
+      mailPic_(o, 'New quote request ' + ref, [
+        o.name + ' (' + o.org + ') asked for ' + o.product + ' × ' + o.quantity + '.',
+        'Budget: RM ' + money_(o.budget) + ' · Needed by: ' + o.neededBy,
+        'Purpose: ' + o.purpose
+      ]);
+      return { ok: true, ref: ref, token: o.token, emailed: true };
+    });
+  },
+
+  lookup: function (b) {
+    var ref = str_(b.ref, 20).toUpperCase(), email = str_(b.email, 120).toLowerCase();
+    if (tooMany_('look_' + email, 10) || tooMany_('look_all', 300)) fail_('Too many tries. Please wait an hour.');
+    var o = find_(ref);
+    if (!o || String(o.email).toLowerCase() !== email) fail_('We couldn\'t find an order with that reference number and email.');
+    return { ok: true, ref: o.ref, token: o.token };
+  },
+
+  order: function (b) { return { ok: true, order: publicOrder_(auth_(b)), settings: publicSettings_() }; },
+
+  doc: function (b) {
+    var o = auth_(b);
+    var id = b.which === 'invoice' ? o.invoiceFileId : b.which === 'quote' ? o.quoteFileId : '';
+    if (!id) fail_('This document isn\'t available yet.');
+    return fileOut_(id);
+  },
+
+  accept: function (b) {
+    return locked_(function () {
+      var o = auth_(b);
+      if (o.status !== ST.QUOTED) fail_('This quotation can no longer be accepted.');
+      if (expired_(o)) fail_('This quotation has expired. Please send a new request.');
+      var name = str_(b.name, 120);
+      if (!name) fail_('Type your full name to confirm.');
+      var plan = b.plan === 'deposit' ? 'deposit' : 'full';
+      var total = num_(o.quoteTotal);
+      update_(o, { status: ST.ACCEPTED, plan: plan, acceptedName: name, acceptedAt: new Date(),
+        amountDue: plan === 'deposit' ? round_(total / 2) : total, balanceDue: total, paidTotal: 0 });
+      log_(o.ref, name, 'Quotation accepted', plan === 'deposit' ? '50% deposit' : 'Full payment', true);
+      mailPic_(o, 'Quotation accepted – upload the invoice for ' + o.ref, [
+        o.name + ' accepted quotation ' + o.quoteNo + ' (RM ' + money_(total) + ').',
+        'Payment plan: ' + (plan === 'deposit' ? '50% deposit – RM ' + money_(o.amountDue) + ' now' : 'Full payment – RM ' + money_(total)),
+        'Next: upload the invoice in the admin page.'
+      ]);
+      mailStudent_(o, 'accepted');
+      return { ok: true, order: publicOrder_(o) };
+    });
+  },
+
+  decline: function (b) {
+    return locked_(function () {
+      var o = auth_(b);
+      var reason = str_(b.reason, 300);
+      var status;
+      if (o.status === ST.QUOTED) status = ST.DECLINED;
+      else if (o.status === ST.NEW || o.status === ST.APPROVED) status = ST.WITHDRAWN;
+      else fail_('This order can no longer be cancelled online. Please contact the PIC.');
+      update_(o, { status: status, closeReason: reason });
+      log_(o.ref, o.name, status === ST.DECLINED ? 'Quotation declined – order cancelled' : 'Request withdrawn', reason, true);
+      mailPic_(o, (status === ST.DECLINED ? 'Quotation declined: ' : 'Request withdrawn: ') + o.ref, [o.name + (status === ST.DECLINED ? ' declined the quotation.' : ' withdrew the request.') + ' The order is closed.', reason ? 'Reason: ' + reason : '']);
+      mailStudent_(o, 'cancelled');
+      return { ok: true, order: publicOrder_(o) };
+    });
+  },
+
+  pay: function (b) {
+    var o = auth_(b);
+    var balanceStage = [ST.CONFIRMED, ST.PRODUCTION, ST.READY].indexOf(o.status) >= 0 && num_(o.balanceDue) > 0;
+    if (o.status !== ST.INVOICED && !balanceStage) fail_('There is no payment due on this order.');
+    if (payments_(o.ref).some(function (p) { return p.status === 'Pending'; })) fail_('Your last payment is still being checked. Please wait for the PIC to verify it.');
+    var amount = num_(b.amount);
+    if (!(amount > 0)) fail_('Enter the amount you paid.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(str_(b.paidDate, 10))) fail_('Enter the payment date.');
+    if (!b.file) fail_('Attach your payment receipt.');
+    checkFile_(b.file);
+    if (tooMany_('pay_' + o.ref, 6)) fail_('Too many uploads. Please try again in an hour.');
+    var kind = o.status === ST.INVOICED ? (o.plan === 'deposit' ? 'deposit' : 'full') : 'balance';
+    return locked_(function () {
+      var file = saveFile_(DriveApp.getFolderById(o.folderId), b.file, 'Receipt ' + kind);
+      var id = 'PAY-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+      insert_('Payments', { id: id, ref: o.ref, created: new Date(), kind: kind, amount: amount, paidDate: str_(b.paidDate, 10),
+        fileId: file.getId(), fileName: file.getName(), status: 'Pending' });
+      update_(o, {});
+      log_(o.ref, o.name, 'Payment submitted', labelKind_(kind, 'en') + ' · RM ' + money_(amount), true);
+      mailPic_(o, 'Payment to verify: ' + o.ref, [o.name + ' uploaded a receipt for the ' + labelKind_(kind, 'en').toLowerCase() + ': RM ' + money_(amount) + ' paid on ' + b.paidDate + '.', 'Check it against the bank statement, then verify it in the admin page.']);
+      return { ok: true, order: publicOrder_(o) };
+    });
   }
-  for (const k of ['quoteNo', 'name', 'org', 'matric', 'product']) if (String(d[k] || '').length > 200) return 'A field is too long: ' + k;
-  if (String(d.notes || '').length > 1000) return 'Notes are too long.';
-  return '';
-}
-function tooMany_(email) {
-  const cache = CacheService.getScriptCache();
-  const key = 'n_' + Utilities.base64EncodeWebSafe(String(email).toLowerCase()).slice(0, 200);
-  const n = Number(cache.get(key) || 0) + 1;
-  cache.put(key, String(n), 3600);
-  return n > CONFIG.MAX_PER_HOUR;
+};
+
+/* ======================================================================= admin actions */
+var ADMIN = {
+  logout: function (b) { CacheService.getScriptCache().remove('sess_' + b.session); return { ok: true }; },
+
+  list: function () {
+    var pays = rows_('Payments');
+    var pending = {}; pays.forEach(function (p) { if (p.status === 'Pending') pending[p.ref] = true; });
+    var orders = rows_('Orders').map(function (o) {
+      return { ref: o.ref, created: iso_(o.created), updated: iso_(o.updated), status: o.status, name: o.name, org: o.org, product: o.product,
+        quantity: o.quantity, budget: o.budget, quoteTotal: o.quoteTotal, balanceDue: o.balanceDue, plan: o.plan, pic: o.pic,
+        paymentPending: !!pending[o.ref], expired: o.status === ST.QUOTED && expired_(o) };
+    }).reverse();
+    return { ok: true, orders: orders };
+  },
+
+  get: function (b) {
+    var o = mustFind_(b.ref);
+    var full = {}; COLS.Orders.forEach(function (k) { if (k !== 'token') full[k] = o[k] instanceof Date ? iso_(o[k]) : o[k]; });
+    full.designFiles = parseFiles_(o.designFiles);
+    return { ok: true, order: full, payments: payments_(o.ref).map(cleanRow_).reverse(), activity: rows_('Activity').filter(function (a) { return a.ref === o.ref; }).map(cleanRow_).reverse(),
+      trackLink: trackLink_(o) };
+  },
+
+  file: function (b) {
+    var o = mustFind_(b.ref);
+    var ids = parseFiles_(o.designFiles).map(function (f) { return f.id; }).concat([o.quoteFileId, o.invoiceFileId]).concat(payments_(o.ref).map(function (p) { return p.fileId; }));
+    if (!b.fileId || ids.indexOf(b.fileId) < 0) fail_('File not found on this order.');
+    return fileOut_(b.fileId);
+  },
+
+  review: function (b, who) {
+    return locked_(function () {
+      var o = mustFind_(b.ref);
+      if (o.status !== ST.NEW) fail_('This request has already been reviewed.');
+      var note = str_(b.note, 500);
+      if (b.decision === 'reject') {
+        if (!note) fail_('Give the student a reason.');
+        update_(o, { status: ST.REJECTED, reviewedBy: who, reviewNote: note, closeReason: note });
+        log_(o.ref, who, 'Request not approved', note, true);
+        mailStudent_(o, 'rejected');
+      } else {
+        update_(o, { status: ST.APPROVED, reviewedBy: who, reviewNote: note });
+        log_(o.ref, who, 'Approved for production under the UPSI name', note, true);
+        mailStudent_(o, 'approved');
+      }
+      return ADMIN.get(b);
+    });
+  },
+
+  quote: function (b, who) {
+    return locked_(function () {
+      var o = mustFind_(b.ref);
+      if (o.status !== ST.APPROVED && o.status !== ST.QUOTED) fail_('A quotation can only be sent after the request is approved and before the student answers.');
+      var total = num_(b.total), no = str_(b.quoteNo, 40);
+      if (!no) fail_('Enter the quotation number.');
+      if (!(total > 0)) fail_('Enter the quotation total.');
+      var valid = str_(b.validUntil, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(valid)) valid = ymd_(new Date(Date.now() + (parseInt(setting_('quoteValidDays'), 10) || 14) * 864e5));
+      if (!b.file) fail_('Attach the quotation PDF.');
+      checkFile_(b.file, true);
+      var file = saveFile_(DriveApp.getFolderById(o.folderId), b.file, 'Quotation ' + no);
+      var replacing = o.status === ST.QUOTED;
+      update_(o, { status: ST.QUOTED, quoteNo: no, quoteTotal: total, quoteValidUntil: valid, quoteFileId: file.getId(), quoteFileName: file.getName(), quoteSentAt: new Date() });
+      log_(o.ref, who, replacing ? 'Quotation replaced' : 'Quotation sent', no + ' · RM ' + money_(total) + ' · valid until ' + valid, true);
+      mailStudent_(o, 'quoted');
+      return ADMIN.get(b);
+    });
+  },
+
+  invoice: function (b, who) {
+    return locked_(function () {
+      var o = mustFind_(b.ref);
+      if (o.status !== ST.ACCEPTED && o.status !== ST.INVOICED) fail_('An invoice can only be sent after the student accepts the quotation.');
+      var no = str_(b.invoiceNo, 40), due = num_(b.amountDue);
+      if (!no) fail_('Enter the invoice number.');
+      if (!(due > 0)) fail_('Enter the amount due now.');
+      if (!b.file) fail_('Attach the invoice PDF.');
+      checkFile_(b.file, true);
+      var file = saveFile_(DriveApp.getFolderById(o.folderId), b.file, 'Invoice ' + no);
+      var replacing = o.status === ST.INVOICED;
+      update_(o, { status: ST.INVOICED, invoiceNo: no, amountDue: due, invoiceDueDate: str_(b.dueDate, 10), invoiceFileId: file.getId(), invoiceFileName: file.getName(), invoiceSentAt: new Date() });
+      log_(o.ref, who, replacing ? 'Invoice replaced' : 'Invoice sent', no + ' · RM ' + money_(due) + ' due now', true);
+      mailStudent_(o, 'invoiced');
+      return ADMIN.get(b);
+    });
+  },
+
+  payment: function (b, who) {
+    return locked_(function () {
+      var o = mustFind_(b.ref);
+      var p = payments_(o.ref).filter(function (x) { return x.id === b.paymentId; })[0];
+      if (!p || p.status !== 'Pending') fail_('This payment has already been checked.');
+      var note = str_(b.note, 300);
+      if (b.decision === 'reject') {
+        if (!note) fail_('Tell the student what is wrong with the receipt.');
+        setRow_('Payments', p, { status: 'Rejected', checkedBy: who, checkedAt: new Date(), note: note });
+        log_(o.ref, who, 'Payment not verified', note, true);
+        mailStudent_(o, 'payRejected', { note: note });
+        return ADMIN.get(b);
+      }
+      setRow_('Payments', p, { status: 'Verified', checkedBy: who, checkedAt: new Date(), note: note });
+      var paid = round_(num_(o.paidTotal) + num_(p.amount));
+      var balance = Math.max(0, round_(num_(o.quoteTotal) - paid));
+      var patch = { paidTotal: paid, balanceDue: balance };
+      var first = o.status === ST.INVOICED;
+      if (first) patch.status = ST.CONFIRMED;
+      update_(o, patch);
+      log_(o.ref, who, 'Payment verified', labelKind_(p.kind, 'en') + ' · RM ' + money_(p.amount) + (balance > 0 ? ' · balance RM ' + money_(balance) + ' pending' : ' · fully paid'), true);
+      mailStudent_(o, first ? 'confirmed' : 'balancePaid');
+      return ADMIN.get(b);
+    });
+  },
+
+  status: function (b, who) {
+    return locked_(function () {
+      var o = mustFind_(b.ref);
+      var to = String(b.status || ''), note = str_(b.note, 300);
+      var allowed = {
+        PRODUCTION: [ST.CONFIRMED], READY: [ST.CONFIRMED, ST.PRODUCTION], COMPLETED: [ST.READY],
+        CANCELLED: [ST.NEW, ST.APPROVED, ST.QUOTED, ST.ACCEPTED, ST.INVOICED, ST.CONFIRMED, ST.PRODUCTION, ST.READY]
+      };
+      if (!allowed[to] || allowed[to].indexOf(o.status) < 0) fail_('That change isn\'t possible from the current status.');
+      if (to === 'COMPLETED' && num_(o.balanceDue) > 0 && !b.force) fail_('The balance of RM ' + money_(o.balanceDue) + ' is still unpaid.');
+      if (to === 'CANCELLED' && !note) fail_('Give the student a reason for cancelling.');
+      update_(o, { status: to, closeReason: to === 'CANCELLED' ? note : o.closeReason });
+      var label = { PRODUCTION: 'In production', READY: 'Ready for collection', COMPLETED: 'Order completed', CANCELLED: 'Order cancelled by MPP Inc' }[to];
+      log_(o.ref, who, label, note, true);
+      if (to === 'READY') mailStudent_(o, 'ready');
+      if (to === 'CANCELLED') mailStudent_(o, 'cancelledByMpp');
+      if (to === 'PRODUCTION') mailStudent_(o, 'production');
+      return ADMIN.get(b);
+    });
+  },
+
+  save: function (b, who) {
+    var o = mustFind_(b.ref);
+    update_(o, { pic: str_(b.pic, 80), adminNotes: str_(b.adminNotes, 2000) });
+    return ADMIN.get(b);
+  },
+
+  remind: function (b, who) {
+    var o = mustFind_(b.ref);
+    if (!(num_(o.balanceDue) > 0)) fail_('There is no balance to remind about.');
+    mailStudent_(o, 'reminder');
+    update_(o, { lastReminder: new Date() });
+    log_(o.ref, who, 'Balance reminder sent', 'RM ' + money_(o.balanceDue), false);
+    return ADMIN.get(b);
+  },
+
+  settingsGet: function () { return { ok: true, settings: allSettings_() }; },
+  settingsSave: function (b, who) {
+    var sh = db_().getSheetByName('Settings'), data = sh.getDataRange().getValues();
+    var vals = b.settings || {};
+    for (var i = 1; i < data.length; i++) {
+      var k = data[i][0];
+      if (Object.prototype.hasOwnProperty.call(vals, k)) sh.getRange(i + 1, 2).setValue(safeCell_(str_(vals[k], 500)));
+    }
+    log_('', who, 'Order settings changed', '', false);
+    return { ok: true, settings: allSettings_() };
+  }
+};
+
+/* the login action is public, but checked carefully */
+PUBLIC.login = function (b) {
+  var hashStored = PropertiesService.getScriptProperties().getProperty('ADMIN_HASH');
+  if (!hashStored) fail_('The admin password hasn\'t been set yet. Run setAdminPassword in Apps Script.');
+  if (count_('login_fail') >= 10) fail_('Too many wrong passwords. Try again in an hour.');
+  var name = str_(b.name, 60);
+  if (!name) fail_('Enter your name.');
+  if (hash_(String(b.password || '')) !== hashStored) {
+    bump_('login_fail');
+    fail_('Wrong password.');
+  }
+  var tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('sess_' + tok, name, Math.min(6, CONFIG.ADMIN_SESSION_HOURS) * 3600);
+  log_('', name, 'Admin signed in', '', false);
+  return { ok: true, session: tok, name: name };
+};
+
+/* ======================================================================= daily job */
+function daily() {
+  var today = ymd_(new Date());
+  var every = parseInt(setting_('reminderDays'), 10) || 3;
+  rows_('Orders').forEach(function (o) {
+    if (o.status === ST.QUOTED && expired_(o)) {
+      update_(o, { status: ST.EXPIRED, closeReason: 'Quotation not answered by ' + ymd_(o.quoteValidUntil) });
+      log_(o.ref, 'System', 'Quotation expired – order closed', '', true);
+      mailStudent_(o, 'expired');
+    } else if ([ST.CONFIRMED, ST.PRODUCTION, ST.READY].indexOf(o.status) >= 0 && num_(o.balanceDue) > 0) {
+      var last = o.lastReminder ? new Date(o.lastReminder) : new Date(o.updated || o.created);
+      if ((Date.now() - last.getTime()) / 864e5 >= every - 0.05 && !payments_(o.ref).some(function (p) { return p.status === 'Pending'; })) {
+        mailStudent_(o, 'reminder');
+        update_(o, { lastReminder: new Date() });
+        log_(o.ref, 'System', 'Balance reminder sent', 'RM ' + money_(o.balanceDue), false);
+      }
+    }
+  });
 }
 
-/* ------------------------------------------------------------------ storage */
-function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(CONFIG.SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(CONFIG.SHEET_NAME);
-    sheet.appendRow(HEADERS);
-    sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#0E3A5C').setFontColor('#FFFFFF');
-    const rule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build();
-    sheet.getRange(2, 3, sheet.getMaxRows() - 1, 1).setDataValidation(rule);
-    sheet.setColumnWidths(1, HEADERS.length, 140);
+/* ======================================================================= emails */
+var MAIL = {
+  en: {
+    hi: 'Dear {name},', sign: 'MPP Inc, Universiti Pendidikan Sultan Idris', link: 'Track your order: {link}', ref: 'Order {ref}',
+    submitted: ['We received your quote request', 'Thank you. MPP Inc has received your request for {product} × {quantity}.', 'We will review it {review} and email you when your quotation is ready.', 'Keep this email: the link below opens your private order page at any time.'],
+    approved: ['Your request is approved', 'Your request has been approved for production under the UPSI name. We are now preparing your quotation.'],
+    rejected: ['Your request was not approved', 'Unfortunately MPP Inc could not approve your request.', 'Reason: {reason}', 'You are welcome to send a new request from the Catalogue.'],
+    quoted: ['Your quotation is ready', 'Your quotation {quoteNo} for RM {quoteTotal} is ready. It is valid until {valid}.', 'Open your order page to view it, then accept it to receive your invoice. If you decline, the order is cancelled.'],
+    accepted: ['You accepted your quotation', 'Thank you for accepting quotation {quoteNo}. You chose: {plan}.', 'MPP Inc will upload your invoice next and email you.'],
+    cancelled: ['Your order is cancelled', 'Your order {ref} is now cancelled, as you requested.', 'To order again, please send a new request from the Catalogue.'],
+    cancelledByMpp: ['Your order is cancelled', 'MPP Inc has cancelled your order {ref}.', 'Reason: {reason}', 'Please contact the PIC if you have questions.'],
+    expired: ['Your quotation has expired', 'Quotation {quoteNo} was not accepted by {valid}, so order {ref} is now closed.', 'To order again, please send a new request from the Catalogue.'],
+    invoiced: ['Your invoice is ready – please pay RM {amountDue}', 'Your invoice {invoiceNo} is ready. Amount due now: RM {amountDue}{dueText}.', 'Pay to the bank account shown on your invoice, using {ref} as the reference. Then upload your receipt on your order page.'],
+    payRejected: ['Please upload your receipt again', 'We could not verify your last payment receipt.', 'Note from the PIC: {note}', 'Please upload a clear receipt on your order page.'],
+    confirmed: ['Payment verified – collect your Product Order Confirmation', 'Your payment has been verified and your order is approved for production.', 'Please collect your Product Order Confirmation at: {collect}', '{balanceText}'],
+    production: ['Your order is in production', 'Good news: your order {ref} is now in production.', '{balanceText}'],
+    ready: ['Your order is ready for collection', 'Your order {ref} is ready. Please collect it at: {collect}', '{balanceText}'],
+    balancePaid: ['Balance received – thank you', 'We verified your balance payment. Your order {ref} is now fully paid.'],
+    reminder: ['Reminder: balance of RM {balanceDue} pending', 'This is a reminder that the balance of RM {balanceDue} for order {ref} is still unpaid.', 'Please pay before you collect your order, then upload the receipt on your order page.'],
+    balanceText: 'Balance pending: RM {balanceDue}. Please pay it before you collect your order.', full: 'Full payment', deposit: '50% deposit', due: ', by {date}'
+  },
+  ms: {
+    hi: 'Kepada {name},', sign: 'MPP Inc, Universiti Pendidikan Sultan Idris', link: 'Semak tempahan anda: {link}', ref: 'Tempahan {ref}',
+    submitted: ['Permohonan sebut harga anda telah diterima', 'Terima kasih. MPP Inc telah menerima permohonan anda bagi {product} × {quantity}.', 'Kami akan menyemaknya {review} dan menghantar emel apabila sebut harga anda sedia.', 'Simpan emel ini: pautan di bawah membuka halaman tempahan peribadi anda pada bila-bila masa.'],
+    approved: ['Permohonan anda diluluskan', 'Permohonan anda telah diluluskan untuk penghasilan atas nama UPSI. Kami sedang menyediakan sebut harga anda.'],
+    rejected: ['Permohonan anda tidak diluluskan', 'Harap maaf, MPP Inc tidak dapat meluluskan permohonan anda.', 'Sebab: {reason}', 'Anda dialu-alukan untuk menghantar permohonan baharu melalui Katalog.'],
+    quoted: ['Sebut harga anda telah sedia', 'Sebut harga {quoteNo} anda berjumlah RM {quoteTotal} telah sedia dan sah sehingga {valid}.', 'Buka halaman tempahan anda untuk melihatnya, kemudian terima untuk mendapatkan invois. Jika anda menolak, tempahan akan dibatalkan.'],
+    accepted: ['Anda telah menerima sebut harga', 'Terima kasih kerana menerima sebut harga {quoteNo}. Pilihan anda: {plan}.', 'MPP Inc akan memuat naik invois anda dan menghantar emel.'],
+    cancelled: ['Tempahan anda dibatalkan', 'Tempahan {ref} anda telah dibatalkan seperti yang diminta.', 'Untuk menempah semula, sila hantar permohonan baharu melalui Katalog.'],
+    cancelledByMpp: ['Tempahan anda dibatalkan', 'MPP Inc telah membatalkan tempahan {ref} anda.', 'Sebab: {reason}', 'Sila hubungi PIC jika ada pertanyaan.'],
+    expired: ['Sebut harga anda telah tamat tempoh', 'Sebut harga {quoteNo} tidak diterima sebelum {valid}, maka tempahan {ref} kini ditutup.', 'Untuk menempah semula, sila hantar permohonan baharu melalui Katalog.'],
+    invoiced: ['Invois anda telah sedia – sila bayar RM {amountDue}', 'Invois {invoiceNo} anda telah sedia. Jumlah perlu dibayar sekarang: RM {amountDue}{dueText}.', 'Bayar ke akaun bank yang tertera pada invois dengan rujukan {ref}. Kemudian muat naik resit di halaman tempahan anda.'],
+    payRejected: ['Sila muat naik resit sekali lagi', 'Kami tidak dapat mengesahkan resit pembayaran terakhir anda.', 'Catatan PIC: {note}', 'Sila muat naik resit yang jelas di halaman tempahan anda.'],
+    confirmed: ['Bayaran disahkan – ambil Borang Pengesahan Produk Tempahan', 'Bayaran anda telah disahkan dan tempahan anda diluluskan untuk penghasilan.', 'Sila ambil Borang Pengesahan Produk Tempahan di: {collect}', '{balanceText}'],
+    production: ['Tempahan anda dalam penghasilan', 'Berita baik: tempahan {ref} anda kini dalam penghasilan.', '{balanceText}'],
+    ready: ['Tempahan anda sedia untuk diambil', 'Tempahan {ref} anda telah siap. Sila ambil di: {collect}', '{balanceText}'],
+    balancePaid: ['Baki diterima – terima kasih', 'Kami telah mengesahkan bayaran baki anda. Tempahan {ref} kini telah dibayar sepenuhnya.'],
+    reminder: ['Peringatan: baki RM {balanceDue} belum dibayar', 'Ini peringatan bahawa baki RM {balanceDue} bagi tempahan {ref} masih belum dibayar.', 'Sila bayar sebelum mengambil tempahan, kemudian muat naik resit di halaman tempahan anda.'],
+    balanceText: 'Baki belum dibayar: RM {balanceDue}. Sila jelaskan sebelum mengambil tempahan anda.', full: 'Bayaran penuh', deposit: 'Deposit 50%', due: ', sebelum {date}'
   }
-  return sheet;
+};
+
+function mailStudent_(o, key, extra) {
+  var m = MAIL[o.lang === 'ms' ? 'ms' : 'en'], t = m[key];
+  if (!t || !o.email) return;
+  var s = allSettings_();
+  var vars = {
+    name: o.name, ref: o.ref, product: o.product, quantity: o.quantity, quoteNo: o.quoteNo, quoteTotal: money_(o.quoteTotal),
+    valid: ymd_(o.quoteValidUntil), plan: m[o.plan === 'deposit' ? 'deposit' : 'full'], invoiceNo: o.invoiceNo, amountDue: money_(o.amountDue),
+    dueText: o.invoiceDueDate ? m.due.replace('{date}', ymd_(o.invoiceDueDate)) : '', balanceDue: money_(o.balanceDue), reason: o.closeReason || o.reviewNote || '',
+    review: o.lang === 'ms' ? s.reviewTime_ms : s.reviewTime_en, collect: s.collectPoint + (s.collectHours ? ' (' + s.collectHours + ')' : ''), note: (extra && extra.note) || ''
+  };
+  vars.balanceText = num_(o.balanceDue) > 0 && o.plan === 'deposit' ? m.balanceText.replace('{balanceDue}', vars.balanceDue) : '';
+  function fill(x) { return String(x).replace(/\{(\w+)\}/g, function (_, k) { return vars[k] == null ? '' : vars[k]; }); }
+  var lines = t.slice(1).map(fill).filter(function (x) { return x.trim(); });
+  var link = trackLink_(o);
+  var text = fill(m.hi) + '\n\n' + lines.join('\n\n') + '\n\n' + fill(m.link).replace('{link}', link) + '\n\n' + m.sign;
+  var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1E2B37;max-width:560px">' +
+    '<div style="border-top:4px solid #CC2323;background:#0E3A5C;color:#fff;padding:16px 20px;font-weight:bold">MPP Inc · ' + esc_(fill(m.ref)) + '</div>' +
+    '<div style="padding:20px;border:1px solid #E1EBF0;border-top:0"><p>' + esc_(fill(m.hi)) + '</p>' + lines.map(function (l) { return '<p>' + esc_(l) + '</p>'; }).join('') +
+    '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#CC2323;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' + (o.lang === 'ms' ? 'Buka halaman tempahan' : 'Open my order page') + '</a></p>' +
+    '<p style="color:#5A6B80;font-size:13px">' + esc_(m.sign) + '</p></div></div>';
+  try { MailApp.sendEmail({ to: o.email, subject: fill(t[0]) + ' – ' + o.ref, body: text, htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() }); }
+  catch (err) { console.error('Student email failed', err); }
+}
+
+function mailPic_(o, subject, lines) {
+  if (!CONFIG.NOTIFY_EMAILS) return;
+  var body = lines.filter(Boolean).join('\n') + '\n\nStudent: ' + o.name + ' · ' + o.phone + ' · ' + o.email + '\nOrganisation: ' + o.org +
+    '\n\nOpen the admin page: ' + CONFIG.SITE_URL.replace(/\/?$/, '/') + 'admin.html#/o/' + o.ref;
+  try { MailApp.sendEmail({ to: CONFIG.NOTIFY_EMAILS, subject: '[MPP Inc] ' + subject, body: body, name: 'MPP Inc order system', replyTo: o.email }); }
+  catch (err) { console.error('PIC email failed', err); }
+}
+
+/* ======================================================================= views */
+function publicOrder_(o) {
+  var pays = payments_(o.ref).map(function (p) { return { kind: p.kind, amount: num_(p.amount), paidDate: ymd_(p.paidDate), status: p.status, note: p.status === 'Rejected' ? p.note : '', created: iso_(p.created) }; }).reverse();
+  return {
+    ref: o.ref, status: o.status, created: iso_(o.created), name: o.name, org: o.org, product: o.product, quantity: o.quantity, budget: num_(o.budget),
+    neededBy: ymd_(o.neededBy), purpose: o.purpose, sizes: o.sizes, planPref: o.planPref, designFiles: parseFiles_(o.designFiles).map(function (f) { return f.name; }),
+    reviewNote: o.status === ST.REJECTED ? o.reviewNote : '', closeReason: CLOSED.indexOf(o.status) >= 0 ? o.closeReason : '',
+    quote: o.quoteFileId ? { no: o.quoteNo, total: num_(o.quoteTotal), validUntil: ymd_(o.quoteValidUntil), sent: iso_(o.quoteSentAt), expired: expired_(o) } : null,
+    plan: o.plan, acceptedAt: iso_(o.acceptedAt),
+    invoice: o.invoiceFileId ? { no: o.invoiceNo, amountDue: num_(o.amountDue), dueDate: ymd_(o.invoiceDueDate), sent: iso_(o.invoiceSentAt) } : null,
+    paidTotal: num_(o.paidTotal), balanceDue: o.balanceDue === '' ? null : num_(o.balanceDue), payments: pays,
+    activity: rows_('Activity').filter(function (a) { return a.ref === o.ref && String(a.public).toLowerCase() === 'true'; })
+      .map(function (a) { return { time: iso_(a.time), action: a.action, detail: a.detail, byYou: a.who === o.name }; }).reverse()
+  };
+}
+function publicSettings_() {
+  var s = allSettings_();
+  return { collectPoint: s.collectPoint, collectHours: s.collectHours, mapsLink: s.mapsLink, reviewTime_en: s.reviewTime_en, reviewTime_ms: s.reviewTime_ms, maxFileMb: CONFIG.MAX_FILE_MB, maxDesignFiles: CONFIG.MAX_DESIGN_FILES };
+}
+
+/* ======================================================================= storage helpers */
+function db_(create) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('DB_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  var active = null;
+  try { active = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) { active = null; }
+  if (active) { props.setProperty('DB_ID', active.getId()); return active; }
+  if (!create) throw new Error('Run setup first.');
+  var ss = SpreadsheetApp.create('MPP Inc Orders (private)');
+  props.setProperty('DB_ID', ss.getId());
+  return ss;
 }
 function folderId_() { return CONFIG.FOLDER_ID || PropertiesService.getScriptProperties().getProperty('FOLDER_ID'); }
-function saveFile_(folder, f, base) {
-  const ext = f.type === 'application/pdf' ? '.pdf' : (f.type === 'image/png' ? '.png' : '.jpg');
-  const blob = Utilities.newBlob(Utilities.base64Decode(f.data), f.type, base + ext);
-  return folder.createFile(blob);   // stays private: only you and people you share the folder with can open it
+function sheet_(name) { return db_().getSheetByName(name); }
+function rows_(name) {
+  var data = sheet_(name).getDataRange().getValues(), head = data[0];
+  return data.slice(1).map(function (r, i) { var o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; });
 }
-function makeRef_() {
-  const day = Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyMMdd');
-  const props = PropertiesService.getScriptProperties();
-  const key = 'seq_' + day;
-  const n = Number(props.getProperty(key) || 0) + 1;
-  props.setProperty(key, String(n));
-  return 'MPP-' + day + '-' + ('000' + n).slice(-3);
+function insert_(name, obj) { sheet_(name).appendRow(COLS[name].map(function (k) { return safeCell_(obj[k] == null ? '' : obj[k]); })); }
+function setRow_(name, obj, patch) {
+  Object.keys(patch).forEach(function (k) { obj[k] = patch[k]; });
+  var sh = sheet_(name), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  sh.getRange(obj._row, 1, 1, head.length).setValues([head.map(function (h) { return safeCell_(obj[h] == null ? '' : obj[h]); })]);
+}
+function update_(o, patch) { patch.updated = new Date(); setRow_('Orders', o, patch); }
+function find_(ref) { ref = String(ref || '').trim().toUpperCase(); if (!ref) return null; return rows_('Orders').filter(function (o) { return o.ref === ref; })[0] || null; }
+function mustFind_(ref) { var o = find_(ref); if (!o) fail_('Order not found.'); return o; }
+function auth_(b) {
+  var o = find_(b.ref);
+  if (!o || !b.token || String(o.token) !== String(b.token)) fail_('This order link isn\'t valid. Use the link in your email, or look up your order with your reference number and email.');
+  return o;
+}
+function payments_(ref) { return rows_('Payments').filter(function (p) { return p.ref === ref; }); }
+function log_(ref, who, action, detail, isPublic) { insert_('Activity', { time: new Date(), ref: ref, who: who, action: action, detail: detail || '', public: isPublic ? 'true' : 'false' }); }
+function nextRef_() {
+  var prefix = 'ORD-' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyMM') + '-';
+  var n = rows_('Orders').filter(function (o) { return String(o.ref).indexOf(prefix) === 0; }).length + 1;
+  return prefix + ('00' + n).slice(-3);
+}
+function allSettings_() {
+  var out = {}; DEFAULT_SETTINGS.forEach(function (r) { out[r[0]] = r[1]; });
+  try { rows_('Settings').forEach(function (r) { if (r.key) out[r.key] = String(r.value); }); } catch (e) { /* not set up */ }
+  return out;
+}
+function setting_(k) { return allSettings_()[k]; }
+function cleanRow_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') o[k] = r[k] instanceof Date ? iso_(r[k]) : r[k]; }); return o; }
+function parseFiles_(s) { try { return JSON.parse(s || '[]'); } catch (e) { return []; } }
+
+/* files */
+function checkFile_(f, pdfOnly) {
+  if (!f || !f.data || !f.name) fail_('A file is missing.');
+  var type = String(f.type || '');
+  var ok = pdfOnly ? /pdf/.test(type) || /\.pdf$/i.test(f.name) : /^(application\/pdf|image\/jpeg|image\/png)$/.test(type) || /\.(pdf|jpe?g|png)$/i.test(f.name);
+  if (!ok) fail_(pdfOnly ? 'Use a PDF file.' : 'Use PDF, JPG or PNG files.');
+  if (f.data.length * 0.75 > CONFIG.MAX_FILE_MB * 1048576) fail_('Each file must be ' + CONFIG.MAX_FILE_MB + ' MB or smaller.');
+}
+function saveFile_(folder, f, label) {
+  var safe = String(f.name).replace(/[^\w.\- ]+/g, '_').slice(-80);
+  var blob = Utilities.newBlob(Utilities.base64Decode(f.data), f.type || 'application/octet-stream', label + ' – ' + safe);
+  return folder.createFile(blob);
+}
+function fileOut_(id) {
+  var file = DriveApp.getFileById(id), blob = file.getBlob();
+  return { ok: true, name: file.getName(), type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
 }
 
-/* ------------------------------------------------------------------ email */
-function notifyPic_(d, ref, invoice, receipt, folder, sheet) {
-  if (!CONFIG.NOTIFY_EMAILS) return;
-  const rows = [['Reference', ref], ['Payment for', PAY_LABEL[d.paymentType]], ['Amount', 'RM ' + Number(d.amount).toFixed(2)], ['Payment date', d.paymentDate],
-    ['Method', METHOD_LABEL[d.method] || d.method], ['Invoice / quotation no.', d.quoteNo], ['Product', d.product || '–'], ['Name', d.name], ['Phone', d.phone],
-    ['Email', d.email], ['Organisation', d.org || '–'], ['Matric / staff no.', d.matric || '–'], ['Notes', d.notes || '–']];
-  const html = '<div style="font-family:Arial,sans-serif;color:#1E2B37"><h2 style="color:#0E3A5C;margin:0 0 12px">New payment submission ' + esc_(ref) + '</h2>' +
-    '<table cellpadding="6" style="border-collapse:collapse;font-size:14px">' + rows.map(r => '<tr><td style="color:#5A6B80">' + esc_(r[0]) + '</td><td><b>' + esc_(r[1]) + '</b></td></tr>').join('') + '</table>' +
-    '<p><a href="' + invoice.getUrl() + '">Open invoice</a> · <a href="' + receipt.getUrl() + '">Open receipt</a> · <a href="' + folder.getUrl() + '">Folder</a> · <a href="' + sheet.getParent().getUrl() + '">Submissions sheet</a></p>' +
-    '<p style="color:#5A6B80;font-size:13px">Check the payment against the bank statement, then set Status in the Submissions sheet.</p></div>';
-  MailApp.sendEmail({ to: CONFIG.NOTIFY_EMAILS, subject: '[' + CONFIG.ORG_NAME + '] Payment ' + ref + ' – ' + PAY_LABEL[d.paymentType] + ' RM ' + Number(d.amount).toFixed(2) + ' – ' + clean_(d.name),
-    htmlBody: html, replyTo: d.email, name: CONFIG.ORG_NAME + ' website' });
-}
-function confirmCustomer_(d, ref) {
-  const ms = d.lang === 'ms';
-  const subject = ms ? 'Bayaran diterima – rujukan ' + ref : 'Payment received – reference ' + ref;
-  const body = ms
-    ? 'Salam ' + clean_(d.name) + ',\n\nTerima kasih. Kami telah menerima invois dan resit pembayaran anda.\n\nNombor rujukan: ' + ref + '\nBayaran untuk: ' + ({ deposit: 'Deposit 50%', balance: 'Baki bayaran', full: 'Bayaran penuh' }[d.paymentType]) + '\nJumlah: RM ' + Number(d.amount).toFixed(2) + '\nNo. invois / sebut harga: ' + d.quoteNo + '\n\nPIC kami akan menyemak bayaran anda dan menghubungi anda jika ada maklumat yang tidak lengkap. Sila nyatakan nombor rujukan ini jika anda menghubungi kami.\n\n' + CONFIG.ORG_NAME
-    : 'Hi ' + clean_(d.name) + ',\n\nThank you. We have received your invoice and payment receipt.\n\nReference number: ' + ref + '\nPayment for: ' + PAY_LABEL[d.paymentType] + '\nAmount: RM ' + Number(d.amount).toFixed(2) + '\nInvoice / quotation no.: ' + d.quoteNo + '\n\nOur PIC will check your payment and contact you if anything is missing. Please quote this reference number if you contact us.\n\n' + CONFIG.ORG_NAME;
-  MailApp.sendEmail({ to: d.email, subject: subject, body: body, name: CONFIG.ORG_NAME, replyTo: CONFIG.NOTIFY_EMAILS.split(',')[0].trim() });
-}
+/* sessions, limits, locks */
+function session_(tok) { return tok ? CacheService.getScriptCache().get('sess_' + tok) : null; }
+function tooMany_(key, max) { var c = CacheService.getScriptCache(), n = parseInt(c.get('rl_' + key) || '0', 10); if (n >= max) return true; c.put('rl_' + key, String(n + 1), 3600); return false; }
+function count_(key) { return parseInt(CacheService.getScriptCache().get('rl_' + key) || '0', 10); }
+function bump_(key) { var c = CacheService.getScriptCache(); c.put('rl_' + key, String(parseInt(c.get('rl_' + key) || '0', 10) + 1), 3600); }
+function locked_(fn) { var lock = LockService.getScriptLock(); lock.waitLock(20000); try { return fn(); } finally { lock.releaseLock(); } }
+function hash_(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'mppinc:' + s, Utilities.Charset.UTF_8)); }
 
-/* ------------------------------------------------------------------ helpers */
+/* small helpers */
+function fail_(msg) { var e = new Error(msg); e.userMessage = msg; throw e; }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function clean_(s) { return String(s || '').replace(/[\r\n\t]+/g, ' ').trim(); }
+function str_(v, max) { return String(v == null ? '' : v).trim().slice(0, max || 500); }
+function num_(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; }
+function round_(n) { return Math.round(n * 100) / 100; }
+function money_(v) { return num_(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function ymd_(d) { if (!d) return ''; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10); var x = new Date(d); return isNaN(x) ? String(d) : Utilities.formatDate(x, 'Asia/Kuala_Lumpur', 'yyyy-MM-dd'); }
+function iso_(d) { if (!d) return ''; var x = new Date(d); return isNaN(x) ? String(d) : x.toISOString(); }
+function expired_(o) { return o.status === ST.QUOTED && !!o.quoteValidUntil && ymd_(o.quoteValidUntil) < ymd_(new Date()); }
+function labelKind_(k, lang) { return { deposit: lang === 'ms' ? 'Deposit 50%' : '50% deposit', full: lang === 'ms' ? 'Bayaran penuh' : 'Full payment', balance: lang === 'ms' ? 'Baki' : 'Balance' }[k] || k; }
+function trackLink_(o) { return CONFIG.SITE_URL.replace(/\/?$/, '/') + '#/track/' + o.ref + '/' + o.token; }
+function firstPic_() { return String(CONFIG.NOTIFY_EMAILS || '').split(',')[0].trim(); }
 function esc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-/** Stops a typed value like "=IMPORTXML(...)" from running as a formula in the sheet. */
-function safeCell_(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
+function safeCell_(v) {
+  if (typeof v !== 'string') return v;
+  // stop formulas, and keep numbers-as-text (phone numbers with a leading 0, references) exactly as typed
+  return /^[=+\-@]/.test(v) || /^[0-9][0-9\s().\/-]*$/.test(v) && !/^\d{4}-\d{2}-\d{2}$/.test(v) ? "'" + v : v;
+}

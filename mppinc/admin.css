@@ -1,0 +1,61 @@
+/* MPP Inc admin page – builds on styles.css */
+body { background: var(--bg); }
+.admin { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+.a-side { background: var(--midnight); color: #C9D8EA; padding: 24px 16px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.a-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 0 6px; }
+.a-brand .logo { background: #fff; border-radius: 10px; padding: 6px 8px; display: flex; } .a-brand img { height: 34px; width: auto; }
+.a-brand strong { display: block; font: 800 16px var(--head); color: #fff; } .a-brand small { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--sky); }
+.a-side nav { display: flex; flex-direction: column; gap: 4px; }
+.side-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #C9D8EA; text-decoration: none; font-size: 15px; font-weight: 500; background: none; border: 0; cursor: pointer; width: 100%; text-align: left; }
+.side-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+.side-link[aria-current="page"] { background: rgba(82,209,250,.16); color: #fff; box-shadow: inset 3px 0 0 var(--sky); }
+.side-link[aria-current="page"] svg { stroke: var(--sky); }
+.a-user { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); padding: 18px 6px 0; display: flex; align-items: center; gap: 10px; }
+.a-user .av { width: 40px; height: 40px; border-radius: 50%; background: var(--sky); color: var(--midnight); display: flex; align-items: center; justify-content: center; font: 800 14px var(--head); flex-shrink: 0; }
+.a-user strong { display: block; color: #fff; font-size: 14px; } .a-user small { font-size: 12px; }
+.a-top { display: none; }
+.a-main { padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.a-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.a-head h1 { font-size: 30px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .a-head h1:focus { outline: none; }
+.crumb { font-size: 13px; color: var(--faint); } .crumb a { color: var(--link); }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.kpi { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--navy); border-radius: 14px; padding: 16px 18px; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; box-shadow: var(--shadow); font: inherit; }
+.kpi strong { font: 800 28px var(--head); color: var(--navy); } .kpi span { font-size: 14px; color: var(--muted); }
+.kpi.action { border-left-color: #C98A1B; } .kpi.pay { border-left-color: var(--red); } .kpi.nego { border-left-color: #7D45B0; } .kpi.new { border-left-color: var(--sky); }
+.kpi[aria-pressed="true"] { box-shadow: 0 0 0 3px rgba(82,209,250,.45); }
+.a-table { overflow: hidden; }
+.a-tools { padding: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.a-tools .pills { flex-grow: 1; }
+.a-search { min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--line2); border-radius: 10px; font: 15px Inter, sans-serif; width: 300px; max-width: 100%; }
+.otable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.otable th { text-align: left; padding: 12px 16px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); background: var(--bg); }
+.otable td { padding: 14px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+.otable td small { display: block; color: var(--faint); font-size: 13px; }
+.otable td a { text-decoration: none; } .otable .go { text-align: right; } .otable .go .btn { white-space: nowrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.empty { padding: 32px 16px; text-align: center; color: var(--faint); }
+.a-blk { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.a-blk h2 { font-size: 18px; } .a-blk.next { border: 2px solid var(--red); }
+.a-blk .fields { border-top: 0; padding-top: 0; }
+.stat3.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.a-blk .notice-bal strong { font-size: 16px; }
+.a-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--navy); }
+.a-login form { width: min(440px, 100%); padding: 32px; display: flex; flex-direction: column; gap: 18px; }
+.a-login h1 { font-size: 26px; } .a-login p { color: var(--muted); font-size: 15px; }
+.a-logos { display: flex; gap: 14px; align-items: center; } .a-logos img { height: 52px; width: auto; }
+.back-site { font-size: 14px; font-weight: 600; text-decoration: none; text-align: center; }
+@media (max-width: 1200px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .admin { grid-template-columns: 1fr; }
+  .a-top { display: flex; align-items: center; justify-content: space-between; background: var(--midnight); padding: 10px 16px; position: sticky; top: 0; z-index: 30; }
+  .a-burger { width: 44px; height: 44px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .a-side { display: none; position: static; height: auto; } .a-side.open { display: flex; } .a-side > .a-brand { display: none; }
+  .a-main { padding: 20px 16px 40px; } .a-head h1 { font-size: 24px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi strong { font-size: 24px; }
+  .a-search { width: 100%; }
+  .otable thead { display: none; } .otable, .otable tbody, .otable tr, .otable td { display: block; width: 100%; }
+  .otable tr { border-top: 1px solid var(--line); padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .otable td { border: 0; padding: 0; } .otable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .otable .go { grid-column: 1 / -1; text-align: left; } .otable .go .btn { width: 100%; }
+  .stat3.six { grid-template-columns: 1fr 1fr; }
+}
