@@ -571,52 +571,88 @@ function wFull_(w) {
 function wTrackLink_(w) { return CONFIG.SITE_URL.replace(/\/?$/, '/') + '#/mpp4u/s/' + w.ref + '/' + w.token; }
 
 /* ---- PDF in the MPP Inc letterhead format ---- */
-function wLogo_() { return 'data:image/jpeg;base64,' + MPP_LOGO_B64; }
-/* Google's HTML-to-PDF converter keeps table cell colours (bgcolor) but drops div backgrounds, so the layout uses tables only. */
-function wPdfHtml_(w) {
-  var e = esc_, BL = '#000000', BLUE = '#BFD7EE';
-  var cell = 'border:1px solid ' + BL + ';padding:3px 6px;font-size:9.5px;';
-  function bar(t) { return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:8px"><tr><td bgcolor="' + BLUE + '" style="' + cell + 'background-color:' + BLUE + ';font-weight:bold;font-size:10.5px;padding:4px 7px">' + t + '</td></tr></table>'; }
-  function lines(rows) {
-    return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">' + rows.map(function (r) {
-      return '<tr><td width="165" style="padding:2px 7px;font-size:9.5px">' + r[0] + '</td><td width="8" style="font-size:9.5px">:</td><td style="padding:2px 4px;font-size:9.5px;font-weight:bold;border-bottom:1px solid ' + BL + '">' + e(r[1]) + '</td></tr>';
-    }).join('') + '</table>';
-  }
-  function tbl(head, rows, foot) {
-    var h = '<tr>' + head.map(function (x) { return '<td style="' + cell + 'font-weight:bold">' + x + '</td>'; }).join('') + '</tr>';
-    var r = rows.length ? rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td style="' + cell + '">' + e(c) + '</td>'; }).join('') + '</tr>'; }).join('')
-      : '<tr><td colspan="' + head.length + '" style="' + cell + 'color:#555555">Tiada</td></tr>';
-    var f = foot ? '<tr><td colspan="' + (head.length - 1) + '" style="' + cell + 'text-align:right;font-weight:bold">' + foot[0] + '</td><td style="' + cell + 'font-weight:bold">' + foot[1] + '</td></tr>' : '';
-    return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">' + h + r + f + '</table>';
-  }
-  var inc = parseFiles_(w.income), fam = parseFiles_(w.family), exp = parseFiles_(w.expenses), par = parseFiles_(w.parents);
-  var L = W_LABEL, decided = w.status === W_ST.APPROVED || w.status === W_ST.REJECTED;
-  var tz = 'Asia/Kuala_Lumpur', created = new Date(w.created);
-  return '<html><head><meta charset="utf-8"><style>@page { size: A4; margin: 12mm 14mm; } body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }</style></head><body>' +
-    '<table width="100%" cellspacing="0" cellpadding="0"><tr><td width="52%" valign="top"><img src="' + wLogo_() + '" width="230"></td>' +
-    '<td valign="top" style="font-weight:bold;font-size:10px;line-height:1.45">PEJABAT MAJLIS PERWAKILAN PELAJAR<br>BANGUNAN PUSAT PELAJAR<br>KAMPUS SULTAN AZLAN SHAH<br>UNIVERSITI PENDIDIKAN SULTAN IDRIS<br>35900 TANJONG MALIM, PERAK.<br><br>' +
-    'NO. RUJUKAN &nbsp;: ' + e(w.ref) + '<br>TARIKH &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy') + '</td></tr></table>' +
-    '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:10px"><tr><td bgcolor="' + BLUE + '" align="center" style="background-color:' + BLUE + ';border:1.5px solid ' + BL + ';padding:10px;font-weight:bold;font-size:12.5px">BORANG PERMOHONAN BANTUAN MPP4U</td></tr></table>' +
-    bar('1. MAKLUMAT PELAJAR') + lines([['Nama', String(w.name).toUpperCase()], ['No. Matrik', String(w.matric).toUpperCase()], ['Program / Semester', w.programme + ' / ' + w.semester],
-      ['No. Telefon / E-mel', w.phone + ' / ' + w.email], ['Taraf Perkahwinan', L.marital[w.marital] || w.marital], ['Alamat', w.address],
-      ['Rakan UPSI dihubungi', w.friendName + (w.friendMatric ? ' (' + String(w.friendMatric).toUpperCase() + ')' : '') + ' · ' + w.friendPhone]]) +
-    bar('2. PUNCA PENDAPATAN') + tbl(['Punca Pendapatan', 'Jumlah Sebulan (RM)'], inc.map(function (r) { return [(L.income[r.source] || r.source) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(inc, 'amount'))]) +
-    bar('3. SENARAI AHLI KELUARGA (TANGGUNGAN)') + tbl(['Nama', 'No. Kad Pengenalan', 'Umur', 'Hubungan', 'Pekerjaan'], fam.map(function (r) { return [String(r.name).toUpperCase(), r.ic, r.age, L.relation[r.relation] || r.relation, r.job]; })) +
-    '<table width="100%"><tr><td style="font-size:9.5px;padding:2px 7px">Anggaran kos penyaraan ahli keluarga di bawah tanggungan sebulan: <b>RM ' + money_(w.dependCost) + '</b></td></tr></table>' +
-    bar('4. PERBELANJAAN BULANAN') + tbl(['Perbelanjaan', 'Jumlah (RM)'], exp.map(function (r) { return [(L.expenses[r.type] || r.type) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(exp, 'amount'))]) +
-    bar('5. BUTIR DIRI IBU BAPA / PENJAGA / SUAMI / ISTERI') + tbl(['Hubungan', 'Nama', 'No. K/P', 'No. Tel', 'Pekerjaan', 'Pendapatan (RM)'], par.map(function (r) { return [L.relation[r.relation] || r.relation, String(r.name).toUpperCase(), r.ic, r.phone || '-', r.job || '-', money_(r.income)]; })) +
-    bar('6. PERMOHONAN') + lines([['Jumlah bantuan diperlukan', 'RM ' + money_(w.amount)], ['Tujuan', w.purpose], ['Dokumen sokongan', parseFiles_(w.docs).length + ' fail dilampirkan']]) +
-    bar('7. AKUAN PEMOHON') + '<table width="100%"><tr><td style="font-size:9px;line-height:1.45;padding:3px 7px">Saya dengan ini mengaku segala kenyataan dan maklumat yang diberikan di atas adalah benar dan saya faham bahawa pihak Universiti Pendidikan Sultan Idris (UPSI) berhak menolak dan menarik balik bantuan tabung dengan serta-merta sekiranya maklumat yang diberikan di atas adalah palsu atau tidak benar.<br>' +
-    'Diakui secara dalam talian oleh <b>' + e(String(w.name).toUpperCase()) + '</b> pada ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy, hh:mm a') + '.</td></tr></table>' +
-    bar('UNTUK KEGUNAAN PEJABAT MPP') +
-    '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;page-break-inside:avoid"><tr><td width="50%" style="' + cell + '">Keputusan: ' + (w.status === W_ST.APPROVED ? '<b>[X] Lulus</b> &nbsp; [ ] Tidak lulus' : w.status === W_ST.REJECTED ? '[ ] Lulus &nbsp; <b>[X] Tidak lulus</b>' : '[ ] Lulus &nbsp; [ ] Tidak lulus') + '</td>' +
-    '<td style="' + cell + '">Jumlah diluluskan: ' + (w.status === W_ST.APPROVED ? '<b>RM ' + money_(w.approvedAmount) + '</b>' : 'RM ____________') + '</td></tr>' +
-    '<tr><td style="' + cell + '">Catatan: ' + (decided ? e(w.decisionNote || '-') : '') + '</td><td style="' + cell + '">Disemak oleh: ' + (decided ? e(w.decidedBy) + ', ' + Utilities.formatDate(new Date(w.decidedAt), tz, 'dd/MM/yyyy') : '') + '</td></tr>' +
-    '<tr><td style="' + cell + 'padding-top:16px">Tandatangan &amp; cop:</td><td style="' + cell + 'padding-top:16px">Tarikh:</td></tr></table></body></html>';
-}
+/* The PDF is built as a temporary Google Doc (real table colours and an inline logo), exported to PDF, then the Doc is deleted. */
 function wMakePdf_(w) {
-  var blob = Utilities.newBlob(wPdfHtml_(w), 'text/html', 'p.html').getAs('application/pdf').setName('Borang MPP4U ' + w.ref + ' – ' + String(w.name).slice(0, 40) + '.pdf');
-  var file = DriveApp.getFolderById(w.folderId).createFile(blob);
+  var BLUE = '#BFD7EE', L = W_LABEL, tz = 'Asia/Kuala_Lumpur', created = new Date(w.created);
+  var inc = parseFiles_(w.income), fam = parseFiles_(w.family), exp = parseFiles_(w.expenses), par = parseFiles_(w.parents);
+  var decided = w.status === W_ST.APPROVED || w.status === W_ST.REJECTED;
+  var doc = DocumentApp.create('MPP4U ' + w.ref + ' (temporary)'), body = doc.getBody();
+  body.setPageWidth(595.3).setPageHeight(841.9).setMarginTop(30).setMarginBottom(28).setMarginLeft(36).setMarginRight(36);
+  var W = 523; // usable width in points
+  function style(el, size, bold) { var t = el.editAsText(); t.setFontFamily('Arial').setFontSize(size).setBold(!!bold).setForegroundColor('#000000'); return el; }
+  function pad(cell, v, h) { cell.setPaddingTop(v).setPaddingBottom(v).setPaddingLeft(h).setPaddingRight(h); return cell; }
+  function para(cell) { var p = cell.getChild(0).asParagraph(); p.setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1); return p; }
+  function table(rows, opts) {
+    opts = opts || {};
+    var t = body.appendTable(rows);
+    t.setBorderWidth(opts.border === 0 ? 0 : (opts.border || 0.75)).setBorderColor('#000000');
+    (opts.widths || []).forEach(function (wd, j) { t.setColumnWidth(j, wd); });
+    for (var i = 0; i < t.getNumRows(); i++) {
+      var row = t.getRow(i);
+      for (var j = 0; j < row.getNumCells(); j++) {
+        var c = row.getCell(j); pad(c, opts.vpad == null ? 2.5 : opts.vpad, opts.hpad == null ? 5 : opts.hpad); para(c);
+        style(c, opts.size || 8.5, (opts.headRow && i === 0) || (opts.boldCols && opts.boldCols.indexOf(j) >= 0) || (opts.footRow && i === t.getNumRows() - 1));
+        if (opts.bg) c.setBackgroundColor(opts.bg);
+        if (opts.rightFootLabel && opts.footRow && i === t.getNumRows() - 1 && j === 0) para(c).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+      }
+    }
+    return t;
+  }
+  function bar(text) { var t = table([[text]], { bg: BLUE, size: 9.5, vpad: 3.5, hpad: 6, widths: [W] }); style(t.getRow(0).getCell(0), 9.5, true); return t; }
+  function lines(rows) { return table(rows.map(function (r) { return [r[0], ':', String(r[1] == null ? '' : r[1])]; }), { border: 0, widths: [150, 10, W - 160], boldCols: [2], vpad: 1.5 }); }
+  function data(head, rows, foot) {
+    var all = [head].concat(rows.length ? rows : [head.map(function (x, i) { return i === 0 ? 'Tiada' : ''; })]);
+    if (foot) { var f = head.map(function () { return ''; }); f[head.length - 2] = foot[0]; f[head.length - 1] = foot[1]; all.push(f); }
+    var t = table(all.map(function (r) { return r.map(function (c) { return String(c == null ? '' : c); }); }), { headRow: true, footRow: !!foot });
+    if (foot) para(t.getRow(all.length - 1).getCell(head.length - 2)).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+    return t;
+  }
+
+  // letterhead
+  var head = table([['', 'PEJABAT MAJLIS PERWAKILAN PELAJAR\nBANGUNAN PUSAT PELAJAR\nKAMPUS SULTAN AZLAN SHAH\nUNIVERSITI PENDIDIKAN SULTAN IDRIS\n35900 TANJONG MALIM, PERAK.\n\nNO. RUJUKAN  : ' + w.ref + '\nTARIKH            : ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy')]],
+    { border: 0, widths: [285, W - 285], size: 9, vpad: 0, hpad: 0 });
+  style(head.getRow(0).getCell(1), 9, true);
+  var logoCell = head.getRow(0).getCell(0);
+  var img = logoCell.insertImage(0, Utilities.newBlob(Utilities.base64Decode(MPP_LOGO_B64), 'image/jpeg', 'logo.jpg'));
+  var ratio = img.getHeight() / img.getWidth(); img.setWidth(215).setHeight(Math.round(215 * ratio));
+  body.appendParagraph('');
+  var title = table([['BORANG PERMOHONAN BANTUAN MPP4U']], { bg: BLUE, border: 1, vpad: 9, widths: [W] });
+  style(title.getRow(0).getCell(0), 11.5, true); para(title.getRow(0).getCell(0)).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+
+  bar('1. MAKLUMAT PELAJAR');
+  lines([['Nama', String(w.name).toUpperCase()], ['No. Matrik', String(w.matric).toUpperCase()], ['Program / Semester', w.programme + ' / ' + w.semester],
+    ['No. Telefon / E-mel', w.phone + ' / ' + w.email], ['Taraf Perkahwinan', L.marital[w.marital] || w.marital], ['Alamat', w.address],
+    ['Rakan UPSI dihubungi', w.friendName + (w.friendMatric ? ' (' + String(w.friendMatric).toUpperCase() + ')' : '') + ' · ' + w.friendPhone]]);
+  bar('2. PUNCA PENDAPATAN');
+  data(['Punca Pendapatan', 'Jumlah Sebulan (RM)'], inc.map(function (r) { return [(L.income[r.source] || r.source) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(inc, 'amount'))]);
+  bar('3. SENARAI AHLI KELUARGA (TANGGUNGAN)');
+  data(['Nama', 'No. Kad Pengenalan', 'Umur', 'Hubungan', 'Pekerjaan'], fam.map(function (r) { return [String(r.name).toUpperCase(), r.ic, r.age, L.relation[r.relation] || r.relation, r.job]; }));
+  lines([['Anggaran kos penyaraan sebulan', 'RM ' + money_(w.dependCost)]]);
+  bar('4. PERBELANJAAN BULANAN');
+  data(['Perbelanjaan', 'Jumlah (RM)'], exp.map(function (r) { return [(L.expenses[r.type] || r.type) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(exp, 'amount'))]);
+  bar('5. BUTIR DIRI IBU BAPA / PENJAGA / SUAMI / ISTERI');
+  data(['Hubungan', 'Nama', 'No. K/P', 'No. Tel', 'Pekerjaan', 'Pendapatan (RM)'], par.map(function (r) { return [L.relation[r.relation] || r.relation, String(r.name).toUpperCase(), r.ic, r.phone || '-', r.job || '-', money_(r.income)]; }));
+  bar('6. PERMOHONAN');
+  lines([['Jumlah bantuan diperlukan', 'RM ' + money_(w.amount)], ['Tujuan', w.purpose], ['Dokumen sokongan', parseFiles_(w.docs).length + ' fail dilampirkan']]);
+  bar('7. AKUAN PEMOHON');
+  var decl = table([['Saya dengan ini mengaku segala kenyataan dan maklumat yang diberikan di atas adalah benar dan saya faham bahawa pihak Universiti Pendidikan Sultan Idris (UPSI) berhak menolak dan menarik balik bantuan tabung dengan serta-merta sekiranya maklumat yang diberikan di atas adalah palsu atau tidak benar.\nDiakui secara dalam talian oleh ' + String(w.name).toUpperCase() + ' pada ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy, hh:mm a') + '.']], { border: 0, widths: [W], size: 8 });
+  bar('UNTUK KEGUNAAN PEJABAT MPP');
+  table([['Keputusan: ' + (w.status === W_ST.APPROVED ? '[X] Lulus   [ ] Tidak lulus' : w.status === W_ST.REJECTED ? '[ ] Lulus   [X] Tidak lulus' : '[ ] Lulus   [ ] Tidak lulus'),
+          'Jumlah diluluskan: ' + (w.status === W_ST.APPROVED ? 'RM ' + money_(w.approvedAmount) : 'RM ____________')],
+         ['Catatan: ' + (decided ? (w.decisionNote || '-') : ''), 'Disemak oleh: ' + (decided ? w.decidedBy + ', ' + Utilities.formatDate(new Date(w.decidedAt), tz, 'dd/MM/yyyy') : '')],
+         ['Tandatangan & cop:\n\n', 'Tarikh:']], { widths: [W / 2, W / 2], vpad: 3 });
+
+  // keep the gaps Google Docs puts between tables tiny
+  for (var i = 0; i < body.getNumChildren(); i++) {
+    var el = body.getChild(i);
+    if (el.getType() === DocumentApp.ElementType.PARAGRAPH && !el.asParagraph().getText()) {
+      el.asParagraph().setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1).editAsText().setFontSize(i === 1 ? 6 : 3);
+    }
+  }
+  doc.saveAndClose();
+  var pdf = doc.getAs('application/pdf').setName('Borang MPP4U ' + w.ref + ' – ' + String(w.name).slice(0, 40) + '.pdf');
+  var file = DriveApp.getFolderById(w.folderId).createFile(pdf);
+  try { DriveApp.getFileById(doc.getId()).setTrashed(true); } catch (e) { /* ignore */ }
   if (w.pdfFileId) { try { DriveApp.getFileById(w.pdfFileId).setTrashed(true); } catch (e) { /* already gone */ } }
   return file;
 }
