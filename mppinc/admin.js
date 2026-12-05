@@ -139,9 +139,9 @@
   }
   function inp(fn, name, type, attrs) { var F = form(fn); return '<input id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '" type="' + type + '" value="' + esc(F.v[name] == null ? '' : F.v[name]) + '"' + (attrs || '') + (F.err[name] ? ' aria-invalid="true"' : '') + '>'; }
   function area(fn, name, rows, ph) { var F = form(fn); return '<textarea id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '" rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '"' + (F.err[name] ? ' aria-invalid="true"' : '') + '>' + esc(F.v[name] || '') + '</textarea>'; }
-  function pdfBox(fn, label) {
+  function pdfBox(fn, label, hint) {
     var F = form(fn), f = F.files.pdf, e = F.err.pdf;
-    return '<div class="field wide"><span class="lbl">' + esc(label) + '</span><span class="hint">PDF, up to ' + MAXMB + ' MB. Include your bank details on it.</span>' +
+    return '<div class="field wide"><span class="lbl">' + esc(label) + '</span><span class="hint">' + esc(hint || ('PDF, up to ' + MAXMB + ' MB. Include your bank details on it.')) + '</span>' +
       (f ? '<div class="file-chip">' + ic(I.doc, 22, '#0E3A5C') + '<span class="fn"><strong>' + esc(f.name) + '</strong><small>' + O.kb(f.size) + '</small></span><button type="button" class="btn btn-line btn-sm" data-a="rmpdf" data-f="' + fn + '">Remove</button></div>'
         : '<div class="drop" data-adrop="' + fn + '">' + ic(I.up, 22, '#0E7FA3') + '<label class="btn btn-line btn-sm" for="af-' + fn + '-pdf">Choose PDF</label><span>or drag it here</span><input class="sr-only" id="af-' + fn + '-pdf" type="file" accept=".pdf,application/pdf" data-afile="' + fn + '"' + (e ? ' aria-invalid="true"' : '') + '></div>') +
       '<span class="err" role="alert"' + (e ? '' : ' hidden') + '>' + esc(e || '') + '</span></div>';
@@ -240,6 +240,12 @@
     if (!A.settings && !A.settingsLoading) { A.settingsLoading = true; call('settingsGet').then(function (out) { A.settings = out.settings; A.settingsLoading = false; render(); }).catch(function (err) { A.settingsLoading = false; A.error = errText(err); render(); }); }
     if (A.settings && !F.v._loaded) { SETTINGS.forEach(function (s) { F.v[s[0]] = A.settings[s[0]] || ''; }); F.v._loaded = true; }
     var body = topbar('Admin / Order settings', 'Order settings') + '<p class="muted">Shown to students on the website and in emails. Bank details are not stored here – they appear on the quotation and invoice PDFs you upload.</p>';
+    if (A.settings) {
+      var hasBof = !!A.settings.bofFileId;
+      body += '<section class="card a-blk"><h2>Business Order Form (blank)</h2><p class="muted">Students download this in step 1 of Request a Quote. When the format changes, upload the newest PDF here – the website uses it straight away.</p>' +
+        (hasBof ? '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(A.settings.bofFileName || 'Business Order Form') + '</strong><small>Updated ' + esc(A.settings.bofUpdated || '') + '</small></span><button type="button" class="btn btn-line btn-sm" data-a="bofopen">' + ic(I.doc, 16) + 'Open</button></div>' : '<p class="muted"><strong>Not uploaded yet.</strong> Until you upload it, the website uses the link in the content Sheet (Documents tab), if there is one.</p>') +
+        '<form data-af="bofup" class="stack" style="gap:14px" novalidate>' + fAlert('bofup') + pdfBox('bofup', hasBof ? 'Upload a newer version' : 'Upload the form', 'PDF, up to ' + MAXMB + ' MB.') + '<div class="btnrow">' + sbtn('bofup', ic(I.up, 18) + (hasBof ? 'Replace the form' : 'Upload the form'), 'btn-navy') + '</div></form></section>';
+    }
     body += !A.settings ? '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>' : '<form class="card pay-form" data-af="settings" novalidate>' + fAlert('settings') + '<div class="fields">' +
       SETTINGS.map(function (s) { return field('settings', s[0], s[1], inp('settings', s[0], /Days$/.test(s[0]) ? 'number' : s[0] === 'mapsLink' ? 'url' : 'text', /Days$/.test(s[0]) ? ' min="1" step="1"' : ''), s[2], s[0] === 'collectPoint'); }).join('') +
       '</div>' + sbtn('settings', ic(I.check, 18, '#fff') + 'Save settings', 'btn-navy') + '</form>';
@@ -270,6 +276,14 @@
     else if (n === 'quote') act('quote', 'quote', function (F) { return { quoteNo: F.v.quoteNo, total: F.v.total, validUntil: F.v.validUntil }; }, 'Quotation sent to the student.', withPdf(['quoteNo', 'total']));
     else if (n === 'invoice') act('invoice', 'invoice', function (F) { return { invoiceNo: F.v.invoiceNo, amountDue: F.v.amountDue, dueDate: F.v.dueDate }; }, 'Invoice sent to the student.', withPdf(['invoiceNo', 'amountDue']));
     else if (n === 'notes') act('notes', 'save', function (F) { return { pic: F.v.pic, adminNotes: F.v.adminNotes }; }, 'Saved.');
+    else if (n === 'bofup') {
+      var B = form('bofup');
+      if (!B.files.pdf) { B.err.pdf = 'Attach the PDF.'; B.msg = 'Check the highlighted fields.'; render(); return; }
+      B.status = 'sending'; B.msg = ''; render();
+      O.readFile(B.files.pdf).then(function (file) { return call('bofUpload', { file: file }); })
+        .then(function (out) { A.settings = out.settings; delete A.forms.bofup; toast('Business Order Form updated. Students now download the new version.'); })
+        .catch(function (err) { B.status = 'idle'; B.msg = errText(err); render(); });
+    }
     else if (n === 'settings') {
       var F = form('settings'); F.status = 'sending'; F.msg = ''; render();
       var vals = {}; SETTINGS.forEach(function (s) { vals[s[0]] = F.v[s[0]]; });
@@ -296,6 +310,10 @@
       var link = A.detail && A.detail.trackLink;
       var done = function () { toast('Student\'s private link copied. Share it only with the student.'); };
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy the link:', link); }); else window.prompt('Copy the link:', link);
+    }
+    else if (a === 'bofopen') {
+      var w = null; try { w = window.open('', '_blank'); } catch (x) { w = null; }
+      O.api('bof').then(function (out) { O.openFile(out, w); }).catch(function (err) { if (w) w.close(); window.alert(errText(err)); });
     }
     else if (a === 'file') {
       var win = null; try { win = window.open('', '_blank'); if (win) win.document.write('<p style="font-family:sans-serif;padding:24px">Opening…</p>'); } catch (x) { win = null; }

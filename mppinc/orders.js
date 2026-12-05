@@ -188,12 +188,14 @@
 
     /* ---------------------------------------------------------------- Request a Quote */
     function bofLink() {
+      if (settings && settings.bofAvailable) return { api: true };
       var row = H.rows('Documents').filter(function (x) { return x.key === 'bof' || /business order/i.test(x.title_en || ''); })[0];
       return H.pdf((row && String(row.drive_link || '').trim()) || CFG.BUSINESS_ORDER_FORM_URL || '');
     }
     function bofButton() {
       var l = bofLink();
-      if (!l) return '<span class="hint">' + esc(Lf('bofAsk', { email: H.T('contact.email') })) + '</span>';
+      if (!l) return '<span class="hint bof-ask">' + esc(Lf('bofAsk', { email: H.T('contact.email') })) + '</span>';
+      if (l.api) return '<button type="button" class="btn btn-navy btn-sm bof-btn" data-oact="bof">' + ic('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3', 16) + esc(L('bofShort')) + '</button>';
       return '<a class="btn btn-navy btn-sm bof-btn" href="' + esc(l.view) + '" target="_blank" rel="noopener">' + ic('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3', 16) + esc(L('bofShort')) + '</a>';
     }
     function products() { return H.rows('Products'); }
@@ -239,7 +241,7 @@
         '<fieldset><legend><span class="lnum">3</span>' + esc(L('secDesign')) + '</legend><div class="fields">' +
           '<div class="field wide"><div class="up-pair"><div class="up-box"><span class="lbl" id="of-design-lbl">' + esc(L('fDesign')) + '</span><span class="hint" id="of-design-hint">' + esc(Lf('fDesignHint', { n: MAXMB, m: MAXFILES })) + '</span>' + filesBox(F, 'quote', 'design', true) + '</div>' +
           '<div class="up-box"><span class="lbl" id="of-bof-lbl">' + esc(L('bofTitle')) + ' <span class="req">' + esc(L('required')) + '</span></span><span class="hint" id="of-bof-hint">' + esc(Lf('bofHint', { n: MAXMB })) + '</span>' +
-          (bofLink() ? '<a class="bof-link" href="' + esc(bofLink().view) + '" target="_blank" rel="noopener">' + esc(L('bofMissing')) + ' ' + esc(L('bofGet')) + '</a>' : '') + filesBox(F, 'quote', 'bof', false) + '</div></div></div>' +
+          (bofLink() ? (bofLink().api ? '<button type="button" class="linkbtn bof-link" data-oact="bof">' : '<a class="bof-link" href="' + esc(bofLink().view) + '" target="_blank" rel="noopener">') + esc(L('bofMissing')) + ' ' + esc(L('bofGet')) + (bofLink().api ? '</button>' : '</a>') : '') + filesBox(F, 'quote', 'bof', false) + '</div></div></div>' +
           '<div class="field wide"><span class="lbl">' + esc(L('fPlan')) + '</span><span class="hint">' + esc(L('fPlanHint')) + '</span>' + planOpts(F, 'quote', 'planPref', [['full', L('planFull'), L('planFullD')], ['deposit', L('planDep'), L('planDepD')]]) + '</div>' +
           field(F, 'notes', 'fNotes', '<textarea id="of-notes" data-of="quote:notes" rows="3" maxlength="1000">' + esc(F.v.notes || '') + '</textarea>', { optional: true, wide: true }) +
         '</div></fieldset>' +
@@ -475,6 +477,14 @@
         .then(function (out) { FORMS['pay-' + c.ref] = newForm(); afterChange(out, 'toastPaid'); })
         .catch(function (err) { F.status = 'error'; F.msg = errMsg(err); H.render(true); focusFirstError(); });
     }
+    function openBof(btn) {
+      var label = btn.innerHTML;
+      var win = null; try { win = window.open('', '_blank'); if (win) win.document.write('<p style="font-family:sans-serif;padding:24px">' + esc(L('opening')) + '</p>'); } catch (e) { win = null; }
+      btn.disabled = true; btn.textContent = L('opening');
+      O.api('bof').then(function (out) { O.openFile(out, win); })
+        .catch(function (err) { if (win) win.close(); window.alert(errMsg(err)); })
+        .then(function () { btn.disabled = false; btn.innerHTML = label; });
+    }
     function openDoc(btn) {
       var c = cur(), label = btn.innerHTML;
       var win = null; try { win = window.open('', '_blank'); if (win) win.document.write('<p style="font-family:sans-serif;padding:24px">' + esc(L('opening')) + '</p>'); } catch (e) { win = null; }
@@ -544,6 +554,7 @@
       else if (a === 'paybal') { TR.showBal = true; H.render(true); }
       else if (a === 'hidebal') { TR.showBal = false; H.render(true); }
       else if (a === 'doc') openDoc(b);
+      else if (a === 'bof') openBof(b);
     });
 
     return { ui: UI, pages: { quote: pageQuote, track: pageTrack } };

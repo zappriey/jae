@@ -179,6 +179,13 @@ var PUBLIC = {
     return { ok: true, ref: o.ref, token: o.token };
   },
 
+  /* the latest blank Business Order Form uploaded by an admin */
+  bof: function () {
+    var id = setting_('bofFileId');
+    if (!id) fail_('The Business Order Form hasn\'t been uploaded yet.');
+    return fileOut_(id);
+  },
+
   order: function (b) { return { ok: true, order: publicOrder_(auth_(b)), settings: publicSettings_() }; },
 
   doc: function (b) {
@@ -401,6 +408,18 @@ var ADMIN = {
     return ADMIN.get(b);
   },
 
+  bofUpload: function (b, who) {
+    if (!b.file) fail_('Attach the Business Order Form PDF.');
+    checkFile_(b.file, true);
+    var folder = DriveApp.getFolderById(folderId_());
+    var file = saveFile_(folder, b.file, 'Business Order Form (blank) ' + ymd_(new Date()));
+    setSetting_('bofFileId', file.getId(), 'Latest blank Business Order Form (set from the admin page)');
+    setSetting_('bofFileName', String(b.file.name).slice(0, 120), '');
+    setSetting_('bofUpdated', ymd_(new Date()) + ' by ' + who, '');
+    log_('', who, 'Business Order Form updated', b.file.name, false);
+    return { ok: true, settings: allSettings_() };
+  },
+
   settingsGet: function () { return { ok: true, settings: allSettings_() }; },
   settingsSave: function (b, who) {
     var sh = db_().getSheetByName('Settings'), data = sh.getDataRange().getValues();
@@ -542,7 +561,7 @@ function publicOrder_(o) {
 }
 function publicSettings_() {
   var s = allSettings_();
-  return { collectPoint: s.collectPoint, collectHours: s.collectHours, mapsLink: s.mapsLink, reviewTime_en: s.reviewTime_en, reviewTime_ms: s.reviewTime_ms, maxFileMb: CONFIG.MAX_FILE_MB, maxDesignFiles: CONFIG.MAX_DESIGN_FILES };
+  return { bofAvailable: !!s.bofFileId, bofUpdated: String(s.bofUpdated || '').slice(0, 10), collectPoint: s.collectPoint, collectHours: s.collectHours, mapsLink: s.mapsLink, reviewTime_en: s.reviewTime_en, reviewTime_ms: s.reviewTime_ms, maxFileMb: CONFIG.MAX_FILE_MB, maxDesignFiles: CONFIG.MAX_DESIGN_FILES };
 }
 
 /* ======================================================================= storage helpers */
@@ -594,6 +613,11 @@ function allSettings_() {
   return out;
 }
 function setting_(k) { return allSettings_()[k]; }
+function setSetting_(k, v, about) {
+  var sh = sheet_('Settings'), data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) if (data[i][0] === k) { sh.getRange(i + 1, 2).setValue(safeCell_(v)); return; }
+  sh.appendRow([k, safeCell_(v), about || '']);
+}
 function cleanRow_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') o[k] = r[k] instanceof Date ? iso_(r[k]) : r[k]; }); return o; }
 function parseObj_(s) { try { return JSON.parse(s || '{}') || {}; } catch (e) { return {}; } }
 /* Adds any new column (e.g. after an update) to the end of each tab's heading row. */
