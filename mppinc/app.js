@@ -20,7 +20,7 @@
       introduction: 'Introduction', ourInitiative: 'OUR INITIATIVE', established: 'Established', award: 'Entrepreneurship Leadership Award', background: 'Background', objectives: 'Objectives', roles: 'Roles & Responsibilities',
       wordsLeaders: 'WORDS FROM OUR LEADERS', messages: 'Messages',
       catTitle: 'Product Catalogue', catSub: 'Explore our products and available offerings.', products: 'Products', prices: 'Prices', options: 'Collars & Fabrics', sizing: 'Sizing',
-      ourProducts: 'OUR PRODUCTS', apparel: 'Apparel Printing Services', from: 'From', onRequest: 'Price on request', viewPrices: 'View prices', howToOrderBtn: 'How to order', requestQuote: 'Request a quote',
+      ourProducts: 'OUR PRODUCTS', apparel: 'Apparel Printing Services', from: 'From', onRequest: 'Price on request', viewPrices: 'View prices', viewDetails: 'View details', yourOrder: 'Your order', allMyOrders: 'All my orders', backToCat: 'Back to catalogue', seeSizeGuide: 'Size guide', otherProducts: 'Other products', pricingEy: 'PRICING', aboutPricing: 'How pricing works', howToOrderBtn: 'How to order', requestQuote: 'Request a quote',
       howToOrder: 'HOW TO ORDER', designInMind: 'Have a design and quantity in mind?', orderForms: 'Order forms', orderingProcedure: 'Ordering procedure',
       priceListEy: 'PRICE LIST', pricesNote: 'All prices are per piece in Malaysian Ringgit (RM).', jersey: 'Jersey', collarStyle: 'Collar style', pricePerPiece: 'price per piece', fabric: 'Fabric',
       shortSleeve: 'Short sleeve', longSleeve: 'Long sleeve', muslimah: 'Muslimah', addOns: 'Add-ons', extraSizes: 'EXTRA SIZES', otherItems: 'OTHER ITEMS', corporate: 'Corporate Shirt', corpAddOns: 'Corporate add-ons',
@@ -45,7 +45,7 @@
       introduction: 'Pengenalan', ourInitiative: 'INISIATIF KAMI', established: 'Ditubuhkan', award: 'Anugerah Kepimpinan Keusahawanan', background: 'Latar Belakang', objectives: 'Objektif', roles: 'Peranan & Tanggungjawab',
       wordsLeaders: 'KATA-KATA ALUAN', messages: 'Kata Aluan',
       catTitle: 'Katalog Produk', catSub: 'Terokai produk dan tawaran kami.', products: 'Produk', prices: 'Harga', options: 'Kolar & Fabrik', sizing: 'Saiz',
-      ourProducts: 'PRODUK KAMI', apparel: 'Perkhidmatan Cetakan Pakaian', from: 'Dari', onRequest: 'Harga atas permintaan', viewPrices: 'Lihat harga', howToOrderBtn: 'Cara menempah', requestQuote: 'Mohon sebut harga',
+      ourProducts: 'PRODUK KAMI', apparel: 'Perkhidmatan Cetakan Pakaian', from: 'Dari', onRequest: 'Harga atas permintaan', viewPrices: 'Lihat harga', viewDetails: 'Lihat butiran', yourOrder: 'Tempahan anda', allMyOrders: 'Semua tempahan saya', backToCat: 'Kembali ke katalog', seeSizeGuide: 'Panduan saiz', otherProducts: 'Produk lain', pricingEy: 'HARGA', aboutPricing: 'Cara harga ditentukan', howToOrderBtn: 'Cara menempah', requestQuote: 'Mohon sebut harga',
       howToOrder: 'CARA MENEMPAH', designInMind: 'Sudah ada reka bentuk dan kuantiti?', orderForms: 'Borang tempahan', orderingProcedure: 'Tatacara tempahan',
       priceListEy: 'SENARAI HARGA', pricesNote: 'Semua harga adalah bagi sehelai dalam Ringgit Malaysia (RM).', jersey: 'Jersi', collarStyle: 'Jenis kolar', pricePerPiece: 'harga sehelai', fabric: 'Fabrik',
       shortSleeve: 'Lengan pendek', longSleeve: 'Lengan panjang', muslimah: 'Muslimah', addOns: 'Caj tambahan', extraSizes: 'SAIZ TAMBAHAN', otherItems: 'ITEM LAIN', corporate: 'Baju Korporat', corpAddOns: 'Caj tambahan korporat',
@@ -129,7 +129,7 @@
       '<div class="stack" style="gap:16px"><div class="logos"><img src="assets/img/upsi-logo.png" alt="Universiti Pendidikan Sultan Idris"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></div>' +
       '<strong style="font:800 20px var(--head);color:#fff">MPP Inc</strong><p style="font-size:14px;line-height:1.7">Majlis Perwakilan Pelajar Incorporate<br>Universiti Pendidikan Sultan Idris<br>35900 Tanjong Malim, Perak, Malaysia</p></div>' +
       '<div class="stack" style="gap:12px"><h3>' + esc(L('quickLinks')) + '</h3>' + NAV.map(function (n) { return '<a href="' + href(n[0]) + '">' + esc(L(n[1])) + '</a>'; }).join('') + '<a href="' + href('track') + '">' + esc(L('trackOrder')) + '</a></div>' +
-      '<div class="stack" style="gap:12px"><h3>' + esc(L('resources')) + '</h3><a href="' + href('catalogue', 'prices') + '">' + esc(L('priceList')) + '</a><a href="' + href('catalogue', 'sizing') + '">' + esc(L('sizeGuide')) + '</a><a href="' + href('terms', 'sop') + '">' + esc(L('sopFull')) + '</a><a href="' + href('about', 'org') + '">' + esc(L('orgChart')) + '</a></div>' +
+      '<div class="stack" style="gap:12px"><h3>' + esc(L('resources')) + '</h3><a href="' + href('catalogue', 'products') + '">' + esc(L('priceList')) + '</a><a href="' + href('catalogue', 'sizing') + '">' + esc(L('sizeGuide')) + '</a><a href="' + href('terms', 'sop') + '">' + esc(L('sopFull')) + '</a><a href="' + href('about', 'org') + '">' + esc(L('orgChart')) + '</a></div>' +
       '<div class="stack" style="gap:12px;font-size:14px;line-height:1.6"><h3>' + esc(L('contact')) + '</h3><span>' + esc(L('email')) + ': ' + esc(T('contact.email')) + '</span><span>' + esc(L('phone')) + ': ' + esc(T('contact.phone')) + '</span><span>' + esc(L('office')) + ': ' + esc(T('contact.office')) + '</span><span>' + esc(L('hours')) + ': ' + esc(T('contact.hours')) + '</span></div>' +
       '</div><div class="bottom"><div class="wrap"><span style="display:flex;gap:8px 22px;flex-wrap:wrap;align-items:center"><span>© ' + new Date().getFullYear() + ' MPP Inc, Universiti Pendidikan Sultan Idris. ' + esc(L('rights')) + '</span>' +
       (adminUrl ? '<a href="' + esc(adminUrl) + '" style="display:flex;align-items:center;gap:6px;min-height:44px;font-weight:600">' + ic(I.lock, 15) + esc(L('admin')) + '</a>' : '') + '</span>' +
@@ -210,13 +210,19 @@
     var opts = tabRows('Options');
     function line(r) { return '<div class="line-item"><span>' + esc(f(r, 'item')) + '</span><strong>+ RM ' + money(r.price) + '</strong></div>'; }
 
+    function slug(p) { return String(p.name_en || f(p, 'name')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+    function sectOf(p) { return String(p.prices || '').trim().toLowerCase(); }
+    var OLD = { 'jersey-prices': 'jersey', 'corporate-prices': 'corporate', prices: '', options: 'jersey' };
+    var want = route().sect, prod = null;
+    if (OLD[want] !== undefined) prod = OLD[want] ? prods.filter(function (p) { return sectOf(p) === OLD[want]; })[0] || null : null;
+    else prod = prods.filter(function (p) { return slug(p) === want; })[0] || null;
+
     var cards = prods.map(function (p) {
-      var price = String(p.price_from || '').trim(), sect = String(p.prices || '').trim().toLowerCase();
-      var cta = price && sect ? '<a class="btn btn-navy btn-sm" href="' + href('catalogue', sect === 'corporate' ? 'corporate-prices' : 'jersey-prices') + '">' + esc(L('viewPrices')) + '</a>' : '<a class="btn btn-navy btn-sm" href="' + href('terms', 'sop') + '">' + esc(L('howToOrderBtn')) + '</a>';
-      return '<div class="card lift" style="overflow:hidden;display:flex;flex-direction:column"><div class="prod-img"><img src="' + esc(img(p.image, 800)) + '" alt="' + esc(f(p, 'name')) + '" loading="lazy"></div>' +
+      var price = String(p.price_from || '').trim();
+      return '<div class="card lift" style="overflow:hidden;display:flex;flex-direction:column"><a class="prod-img" href="' + href('catalogue', slug(p)) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(img(p.image, 800)) + '" alt="" loading="lazy"></a>' +
         '<div style="padding:24px;display:flex;flex-direction:column;gap:10px;flex-grow:1"><h3 style="font-size:21px">' + esc(f(p, 'name')) + '</h3><p style="font-size:15px;line-height:1.6;color:var(--muted);flex-grow:1">' + txt(f(p, 'desc')) + '</p>' +
         '<div style="display:flex;align-items:baseline;gap:8px">' + (price ? '<span style="font-size:13px;color:var(--faint)">' + esc(L('from')) + '</span><span class="price">RM ' + money(price) + '</span>' : '<span class="price" style="font-size:18px">' + esc(L('onRequest')) + '</span>') + '</div>' +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px">' + cta + '<a class="btn btn-line btn-sm" href="' + href('quote', encodeURIComponent(p.name_en || f(p, 'name'))) + '">' + esc(L('requestQuote')) + '</a></div></div></div>';
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px"><a class="btn btn-navy btn-sm" href="' + href('catalogue', slug(p)) + '">' + esc(L('viewDetails')) + '</a><a class="btn btn-line btn-sm" href="' + href('quote', encodeURIComponent(p.name_en || f(p, 'name'))) + '">' + esc(L('requestQuote')) + '</a></div></div></div>';
     }).join('');
 
     var corpCards = tabRows('Corporate_Prices').map(function (c) {
@@ -233,34 +239,52 @@
     var collarLbl = function (x) { var r = jp.filter(function (y) { return y.collar_en === x; })[0]; return r ? f(r, 'collar') : x; };
     var chartLbl = function (x) { var r = sc.filter(function (y) { return y.chart_en === x; })[0]; return r ? f(r, 'chart') : x; };
 
-    return banner('catTitle', 'catSub', [['products', 'products'], ['prices', 'prices'], ['options', 'options'], ['sizing', 'sizing']], 'catalogue') +
-      '<section id="products"><div class="wrap sect tight stack" style="gap:32px">' + head2(L('ourProducts'), L('apparel'), T('cat.intro')) +
-      '<div class="grid3">' + cards + '<div style="background:var(--navy);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:14px;justify-content:center;color:#D5E5EE"><span class="eyebrow" style="color:var(--sky);font-size:12px">' + esc(L('howToOrder')) + '</span>' +
-      '<h3 style="font-size:24px;color:#fff;line-height:1.3">' + esc(L('designInMind')) + '</h3><p style="font-size:15px;line-height:1.6">' + txt(T('cat.howToOrder')) + '</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-red btn-sm" href="' + href('quote') + '">' + esc(L('requestQuote')) + '</a><a class="btn btn-ghost btn-sm" href="' + href('terms', 'sop') + '">' + esc(L('orderingProcedure')) + '</a><a class="btn btn-ghost btn-sm" href="' + href('track') + '">' + esc(L('trackOrder')) + '</a></div></div></div></div></section>' +
-
-      '<section id="prices" style="background:#fff"><div class="wrap sect stack" style="gap:32px">' + head2(L('priceListEy'), L('prices'), L('pricesNote')) +
-      (jp.length ? '<div id="jersey-prices" class="stack" style="gap:18px"><h3 style="font-size:24px">' + esc(L('jersey')) + '</h3>' + pills(collars, S.collar, 'collar', collarLbl, L('collarStyle')) +
-        '<div class="grid2" style="grid-template-columns:1.6fr 1fr;align-items:start"><div class="table-wrap"><div class="cap">' + esc(collarLabel) + ' – ' + esc(L('pricePerPiece')) + '</div><table class="data"><thead><tr><th>' + esc(L('fabric')) + '</th><th>' + esc(L('shortSleeve')) + '</th><th>' + esc(L('longSleeve')) + '</th><th>' + esc(L('muslimah')) + '</th></tr></thead><tbody>' +
-        jrows.map(function (r) { return '<tr><td>' + esc(r.fabric) + '</td><td>RM ' + money(r.short_sleeve) + '</td><td>RM ' + money(r.long_sleeve) + '</td><td>RM ' + money(r.muslimah) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<div class="card" style="padding:24px;display:flex;flex-direction:column"><h4 style="font-size:17px">' + esc(L('addOns')) + '</h4><span class="mini-label">' + esc(L('extraSizes')) + '</span><div class="grid2" style="gap:0 20px">' +
-        addons.filter(function (a) { return a.group === 'size'; }).map(line).join('') + '</div><span class="mini-label" style="margin-top:16px">' + esc(L('otherItems')) + '</span>' + addons.filter(function (a) { return a.group === 'jersey'; }).map(line).join('') + '</div></div></div>' : '') +
-      (corpCards ? '<div id="corporate-prices" class="stack" style="gap:18px;border-top:1px solid var(--line);padding-top:32px"><h3 style="font-size:24px">' + esc(L('corporate')) + '</h3><div class="grid3">' + corpCards +
-        '<div class="card" style="padding:28px;display:flex;flex-direction:column"><h4 style="font-size:17px;margin-bottom:6px">' + esc(L('corpAddOns')) + '</h4>' + addons.filter(function (a) { return a.group === 'corporate'; }).map(line).join('') + '</div></div></div>' : '') +
-      (onReq.length ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:22px 26px"><div class="stack" style="gap:4px"><strong style="font:700 17px var(--head);color:var(--navy)">' +
-        esc(onReq.length > 1 ? onReq.slice(0, -1).join(', ') + ' ' + L('and') + ' ' + onReq[onReq.length - 1] : onReq[0]) + '</strong><span style="font-size:15px;color:var(--muted)">' + txt(T('cat.onRequest')) + '</span></div><a class="btn btn-red btn-sm" href="' + href('quote') + '">' + esc(L('requestQuote')) + '</a></div>' : '') +
-      '</div></section>' +
-
-      '<section id="options"><div class="wrap sect stack" style="gap:28px">' + head2(L('optionsEy'), L('options'), L('optionsSub')) + '<h3 style="font-size:22px">' + esc(L('collarStyles')) + '</h3><div class="grid4">' +
-      opts.filter(function (o) { return o.type === 'collar'; }).map(function (o) { return '<div class="card collar" style="padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px;position:relative">' + (/^y/i.test(o.popular || '') ? '<span class="badge-pop">' + esc(L('popular')) + '</span>' : '') + '<img src="' + esc(img(o.image, 300)) + '" alt="' + esc(o.name) + '" loading="lazy"><strong style="font:700 16px var(--head);color:var(--navy);text-align:center">' + esc(o.name) + '</strong></div>'; }).join('') +
-      '</div><h3 style="font-size:22px;margin-top:16px">' + esc(L('fabricTypes')) + '</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px">' +
-      opts.filter(function (o) { return o.type === 'fabric'; }).map(function (o) { return '<div class="card fabric" style="overflow:hidden"><img src="' + esc(img(o.image, 400)) + '" alt="' + esc(o.name) + '" loading="lazy"><div style="padding:12px 14px;font:700 15px var(--head);color:var(--navy);text-align:center">' + esc(o.name) + '</div></div>'; }).join('') + '</div></div></section>' +
-
-      '<section id="sizing" style="background:#fff"><div class="wrap sect stack" style="gap:24px">' + head2(L('sizingEy'), L('sizeGuide'), L('sizingSub')) + pills(charts, S.chart, 'chart', chartLbl, L('sizeGuide')) +
+    var SIZING = '<section id="sizing" style="background:#fff"><div class="wrap sect stack" style="gap:24px">' + head2(L('sizingEy'), L('sizeGuide'), L('sizingSub')) + pills(charts, S.chart, 'chart', chartLbl, L('sizeGuide')) +
       '<div class="grid2" style="grid-template-columns:1.7fr 1fr;align-items:start"><div class="table-wrap"><div class="cap">' + esc(chartLabel) + ' – ' + esc(L('sizeChart')) + '</div><table class="data"><thead><tr>' + cols.map(function (c) { return '<th>' + esc(L(c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       crow.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + esc(r[c] || '–') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
       '<div class="stack" style="gap:16px"><div class="card" style="padding:24px;display:flex;flex-direction:column;gap:10px"><h4 style="font-size:17px">' + esc(L('goodToKnow')) + '</h4>' + (chartNote ? '<p style="font-size:15px;line-height:1.65;color:var(--body)">' + txt(chartNote) + '</p>' : '') +
-      '<p style="font-size:15px;line-height:1.65;color:var(--body)">' + esc(L('extraCharge')) + ' <a href="' + href('catalogue', 'jersey-prices') + '">' + esc(L('addOns')) + '</a>.</p></div>' +
-      '<div style="background:var(--navy);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:10px;color:#D5E5EE"><strong style="font:700 17px var(--head);color:#fff">' + esc(L('readyToOrder')) + '</strong><span style="font-size:15px;line-height:1.6">' + esc(L('readySub')) + '</span><a class="btn btn-red btn-sm" style="align-self:flex-start;margin-top:4px" href="' + href('quote') + '">' + esc(L('requestQuote')) + '</a></div></div></div></div></section>';
+      '<p style="font-size:15px;line-height:1.65;color:var(--body)">' + esc(L('extraCharge')) + ' <a href="' + href('catalogue', 'jersey') + '">' + esc(L('addOns')) + '</a>.</p></div>' +
+      '</div></div></div></section>';
+    var JPRICES = (jp.length ? '<div id="jersey-prices" class="stack" style="gap:18px"><h3 style="font-size:24px">' + esc(L('jersey')) + '</h3>' + pills(collars, S.collar, 'collar', collarLbl, L('collarStyle')) +
+        '<div class="grid2" style="grid-template-columns:1.6fr 1fr;align-items:start"><div class="table-wrap"><div class="cap">' + esc(collarLabel) + ' – ' + esc(L('pricePerPiece')) + '</div><table class="data"><thead><tr><th>' + esc(L('fabric')) + '</th><th>' + esc(L('shortSleeve')) + '</th><th>' + esc(L('longSleeve')) + '</th><th>' + esc(L('muslimah')) + '</th></tr></thead><tbody>' +
+        jrows.map(function (r) { return '<tr><td>' + esc(r.fabric) + '</td><td>RM ' + money(r.short_sleeve) + '</td><td>RM ' + money(r.long_sleeve) + '</td><td>RM ' + money(r.muslimah) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div class="card" style="padding:24px;display:flex;flex-direction:column"><h4 style="font-size:17px">' + esc(L('addOns')) + '</h4><span class="mini-label">' + esc(L('extraSizes')) + '</span><div class="grid2" style="gap:0 20px">' +
+        addons.filter(function (a) { return a.group === 'size'; }).map(line).join('') + '</div><span class="mini-label" style="margin-top:16px">' + esc(L('otherItems')) + '</span>' + addons.filter(function (a) { return a.group === 'jersey'; }).map(line).join('') + '</div></div></div>' : '');
+    var CPRICES = (corpCards ? '<div id="corporate-prices" class="stack" style="gap:18px;"><h3 style="font-size:24px">' + esc(L('corporate')) + '</h3><div class="grid3">' + corpCards +
+        '<div class="card" style="padding:28px;display:flex;flex-direction:column"><h4 style="font-size:17px;margin-bottom:6px">' + esc(L('corpAddOns')) + '</h4>' + addons.filter(function (a) { return a.group === 'corporate'; }).map(line).join('') + '</div></div></div>' : '');
+    var OPTIONS = '<section id="options"><div class="wrap sect stack" style="gap:28px">' + head2(L('optionsEy'), L('options'), L('optionsSub')) + '<h3 style="font-size:22px">' + esc(L('collarStyles')) + '</h3><div class="grid4">' +
+      opts.filter(function (o) { return o.type === 'collar'; }).map(function (o) { return '<div class="card collar" style="padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px;position:relative">' + (/^y/i.test(o.popular || '') ? '<span class="badge-pop">' + esc(L('popular')) + '</span>' : '') + '<img src="' + esc(img(o.image, 300)) + '" alt="' + esc(o.name) + '" loading="lazy"><strong style="font:700 16px var(--head);color:var(--navy);text-align:center">' + esc(o.name) + '</strong></div>'; }).join('') +
+      '</div><h3 style="font-size:22px;margin-top:16px">' + esc(L('fabricTypes')) + '</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px">' +
+      opts.filter(function (o) { return o.type === 'fabric'; }).map(function (o) { return '<div class="card fabric" style="overflow:hidden"><img src="' + esc(img(o.image, 400)) + '" alt="' + esc(o.name) + '" loading="lazy"><div style="padding:12px 14px;font:700 15px var(--head);color:var(--navy);text-align:center">' + esc(o.name) + '</div></div>'; }).join('') + '</div></div></section>';
+
+    if (prod) {
+      var ps = sectOf(prod), pprice = String(prod.price_from || '').trim(), pname = f(prod, 'name');
+      var quote = '<a class="btn btn-red" href="' + href('quote', encodeURIComponent(prod.name_en || pname)) + '">' + esc(L('requestQuote')) + '</a>';
+      var others = prods.filter(function (p) { return p !== prod; });
+      var pricing = ps === 'jersey' && jp.length ? '<section id="prices" style="background:#fff"><div class="wrap sect stack" style="gap:28px">' + head2(L('priceListEy'), L('prices'), L('pricesNote')) + JPRICES.replace('<h3 style="font-size:24px">' + esc(L('jersey')) + '</h3>', '') + '</div></section>' + OPTIONS
+        : ps === 'corporate' && corpCards ? '<section id="prices" style="background:#fff"><div class="wrap sect stack" style="gap:28px">' + head2(L('priceListEy'), L('prices'), L('pricesNote')) + CPRICES.replace('<h3 style="font-size:24px">' + esc(L('corporate')) + '</h3>', '') + '</div></section>'
+        : '<section id="prices" style="background:#fff"><div class="wrap sect stack" style="gap:20px">' + head2(L('pricingEy'), L('aboutPricing')) +
+          '<div class="card" style="padding:26px;display:flex;flex-direction:column;gap:12px;max-width:760px"><strong class="price" style="font-size:20px">' + esc(L('onRequest')) + '</strong><p style="font-size:15px;line-height:1.65;color:var(--body)">' + txt(T('cat.onRequest')) + '</p>' +
+          '<a href="' + href('terms', 'sop') + '" style="font-weight:600;text-decoration:none">' + esc(L('orderingProcedure')) + ' →</a></div></div></section>';
+      return '<section class="banner">' + RINGS + '<div class="wrap"><nav aria-label="Breadcrumb"><a href="' + href('home') + '">' + esc(L('home')) + '</a><span aria-hidden="true">/</span><a href="' + href('catalogue') + '">' + esc(L('catalogue')) + '</a><span aria-hidden="true">/</span><span style="color:#fff">' + esc(pname) + '</span></nav><h1>' + esc(pname) + '</h1><p>' + esc(L('apparel')) + '</p></div></section>' +
+        '<section><div class="wrap sect tight"><div class="grid2 pd-top" style="grid-template-columns:1fr 1.1fr;gap:40px;align-items:center"><div class="card prod-img pd-img" style="border-radius:16px;overflow:hidden"><img src="' + esc(img(prod.image, 1000)) + '" alt="' + esc(pname) + '"></div>' +
+        '<div class="stack" style="gap:16px"><span class="eyebrow">' + esc(L('ourProducts')) + '</span><h2 style="font-size:34px">' + esc(pname) + '</h2><p style="font-size:16px;line-height:1.7;color:var(--body)">' + txt(f(prod, 'desc')) + '</p>' +
+        '<div style="display:flex;align-items:baseline;gap:8px">' + (pprice ? '<span style="font-size:14px;color:var(--faint)">' + esc(L('from')) + '</span><span class="price" style="font-size:30px">RM ' + money(pprice) + '</span>' : '<span class="price" style="font-size:22px">' + esc(L('onRequest')) + '</span>') + '</div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px">' + quote + (ps ? '<a class="btn btn-line" href="#prices" data-act="jump" data-val="prices">' + esc(L('prices')) + '</a>' : '') + '<a class="btn btn-line" href="' + href('catalogue', 'sizing') + '">' + esc(L('seeSizeGuide')) + '</a></div>' +
+        '<a href="' + href('catalogue') + '" style="font-weight:600;text-decoration:none;min-height:44px;display:flex;align-items:center">← ' + esc(L('backToCat')) + '</a></div></div></div></section>' + pricing +
+        (others.length ? '<section><div class="wrap sect tight stack" style="gap:20px"><h2 style="font-size:26px">' + esc(L('otherProducts')) + '</h2><div class="grid4 others">' + others.map(function (p) {
+          return '<a class="card lift" href="' + href('catalogue', slug(p)) + '" style="overflow:hidden;text-decoration:none;display:flex;flex-direction:column"><span class="prod-img" style="height:150px"><img src="' + esc(img(p.image, 500)) + '" alt="" loading="lazy"></span><strong style="padding:14px 16px;font:700 16px var(--head);color:var(--navy)">' + esc(f(p, 'name')) + '</strong></a>';
+        }).join('') + '</div></div></section>' : '');
+    }
+
+    var myOrders = []; try { myOrders = JSON.parse(store('mppinc-my-orders') || '[]'); } catch (e) { myOrders = []; }
+    var mine = myOrders[0] && myOrders[0].ref && myOrders[0].token ? myOrders[0] : null;
+    return banner('catTitle', 'catSub', [['products', 'products'], ['sizing', 'sizing']], 'catalogue') +
+      '<section id="products"><div class="wrap sect tight stack" style="gap:32px">' + head2(L('ourProducts'), L('apparel'), T('cat.intro')) +
+      '<div class="grid3">' + cards + '<div style="background:var(--navy);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:14px;justify-content:center;color:#D5E5EE"><span class="eyebrow" style="color:var(--sky);font-size:12px">' + esc(L('howToOrder')) + '</span>' +
+      '<h3 style="font-size:24px;color:#fff;line-height:1.3">' + esc(L('designInMind')) + '</h3><p style="font-size:15px;line-height:1.6">' + txt(T('cat.howToOrder')) + '</p>' + (mine ? '<div class="track-hl"><span>' + esc(L('yourOrder')) + ' <strong>' + esc(mine.ref) + '</strong>' + (mine.product ? ' · ' + esc(mine.product) : '') + '</span><a class="btn btn-red btn-lg" href="' + href('track', encodeURIComponent(mine.ref) + '/' + encodeURIComponent(mine.token)) + '">' + ic(I.clock, 20, '#fff') + esc(L('trackOrder')) + '</a>' + (myOrders.length > 1 ? '<a href="' + href('track') + '" style="color:#BFE9F7;font-size:14px;font-weight:600">' + esc(L('allMyOrders')) + ' →</a>' : '') + '</div>' : '') +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-ghost btn-sm" href="' + href('terms', 'sop') + '">' + esc(L('orderingProcedure')) + '</a>' + (mine ? '' : '<a class="btn btn-ghost" href="' + href('track') + '">' + esc(L('trackOrder')) + '</a>') + '</div></div></div></div></section>' +
+      SIZING;
   }
 
   function pdfButtons(link, small) {
@@ -321,7 +345,7 @@
       if (im.complete && im.naturalWidth === 0 && im.getAttribute('src')) swap();
     });
     if (keepScroll) { window.scrollTo(0, y); }
-    else if (r.sect) { var el = document.getElementById(r.sect); if (el) el.scrollIntoView(); }
+    else if (r.sect) { var el = document.getElementById(r.sect); if (el) el.scrollIntoView(); else window.scrollTo(0, 0); }
     else if (lastPage !== r.page) { window.scrollTo(0, 0); }
     lastPage = r.page;
   }
@@ -333,6 +357,7 @@
     if (a === 'menu') { S.menu = !S.menu; render(true); }
     else if (a === 'collar') { S.collar = b.dataset.val; render(true); }
     else if (a === 'chart') { S.chart = b.dataset.val; render(true); }
+    else if (a === 'jump') { e.preventDefault(); var t = document.getElementById(b.dataset.val); if (t) t.scrollIntoView({ behavior: 'smooth' }); }
     else if (a === 'top') { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
   window.addEventListener('hashchange', function () { S.menu = false; render(false); });

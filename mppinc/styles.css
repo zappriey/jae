@@ -409,3 +409,9 @@ table.data td:first-child { font-weight: 700; color: var(--navy); }
   .w-form { padding: 20px !important; }
 }
 .w-sec .fields, .w-friend .fields { border-top: 0; padding-top: 0; }
+/* product details */
+.pd-img { height: 420px; } .pd-img img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 860px) { .pd-top { grid-template-columns: 1fr !important; gap: 24px !important; } .pd-img { height: 300px; } .others { grid-template-columns: 1fr 1fr !important; } }
+.track-hl { display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,.08); border: 1.5px solid #52D1FA; border-radius: 14px; padding: 16px; box-shadow: 0 0 0 4px rgba(82,209,250,.15); }
+.track-hl span { font-size: 14px; color: #D5E5EE; } .track-hl strong { color: #fff; }
+.track-hl .btn-lg { min-height: 56px; font-size: 17px; justify-content: center; gap: 10px; }

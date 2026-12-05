@@ -249,7 +249,7 @@
         '<div class="fields" style="border-top:1px solid var(--line);padding-top:20px">' + check(F, 'quote', 'declare', 'fDeclare') + check(F, 'quote', 'consent', 'fConsent') + '</div>' +
         submitBtn(F, 'submitReq') + '</form>' +
         '<aside class="stack" style="gap:16px"><div class="pay-bank"><span class="eyebrow" style="color:var(--sky);font-size:12px">' + esc(L('afterTitle')) + '</span><p style="font:600 17px/1.5 var(--head);color:#fff">' + esc(L('afterBig')) + '</p><p>' + esc(Lf('afterSmall', { review: review() })) + '</p></div>' +
-        '<div class="card side-card"><h3>' + esc(L('checkPrices')) + '</h3><p>' + esc(L('checkPricesSub')) + '</p><a href="' + href('catalogue', 'prices') + '">' + esc(L('openCat')) + ' →</a></div>' +
+        '<div class="card side-card"><h3>' + esc(L('checkPrices')) + '</h3><p>' + esc(L('checkPricesSub')) + '</p><a href="' + href('catalogue', 'products') + '">' + esc(L('openCat')) + ' →</a></div>' +
         '<div class="card side-card"><h3>' + esc(L('already')) + '</h3><p>' + esc(L('alreadySub')) + '</p><a href="' + href('track') + '">' + esc(L('trackOrder')) + ' →</a></div></aside></div></div></section>';
       return html;
     }
