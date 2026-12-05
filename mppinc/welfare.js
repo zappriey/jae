@@ -106,14 +106,15 @@
       var i = info(), lang = H.S.lang, open = INFO ? i.open !== false : true;
       var desc = (lang === 'ms' ? i.desc_ms : i.desc_en) || '';
       var elig = lines(lang === 'ms' ? i.elig_ms : i.elig_en);
+      var paras = String(desc).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
       var applyBtn = open ? '<a class="btn btn-red w-cta" href="' + href('mpp4u', 'apply') + '">' + ic(HEART, 18, '#fff') + esc(L('wApply')) + '</a>' : '<span class="w-closed">' + esc(L('wClosed')) + '</span>';
       var steps = [1, 2, 3, 4].map(function (n, k) { return '<li><span class="num' + (k === 0 ? ' red' : '') + '">' + n + '</span><span><strong>' + esc(L('wS' + n)) + '</strong><small>' + esc(L('wS' + n + 'd')) + '</small></span></li>'; }).join('');
       return '<section class="w-hero"><div class="wrap w-hero-grid"><div class="stack" style="gap:16px"><span class="w-eyebrow">' + ic(HEART, 16, '#52D1FA') + esc(L('wEyebrow')) + '</span><h1>MPP4U</h1>' +
-        '<p class="w-lead">' + esc(desc || (INFO ? '' : '…')) + '</p><div class="btnrow">' + applyBtn + '<a class="btn w-ghost" href="#how" data-scroll="how">' + esc(L('wHow')) + '</a></div></div>' +
+        '<p class="w-lead">' + esc(paras[0] || (INFO ? '' : '…')) + '</p><div class="btnrow">' + applyBtn + '<a class="btn w-ghost" href="#how" data-scroll="how">' + esc(L('wHow')) + '</a></div></div>' +
         '<div class="w-figs"><span class="w-figs-h">' + ic('M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18', 16, '#52D1FA') + esc(L('wData')) + (i.period ? ' · ' + esc(String(i.period).toUpperCase()) : '') + '</span>' +
         '<div class="w-figs-grid"><div><strong>' + esc(INFO ? (i.recipients || '0') : '–') + '</strong><span>' + esc(L('wHelped')) + '</span></div><div><strong class="red">RM' + esc(INFO ? money(i.total || 0) : '–') + '</strong><span>' + esc(L('wTotal')) + '</span></div></div>' +
         '<span class="w-figs-note">' + esc(L('wUpdated')) + '</span></div></div></section>' +
-        '<section><div class="wrap sect tight"><div class="w-two"><div class="card w-about"><span class="eyebrow">' + esc(L('wAbout')) + '</span><h2>' + esc(L('wAboutH')) + '</h2>' + (desc ? '<p>' + esc(desc) + '</p>' : '') +
+        '<section><div class="wrap sect tight"><div class="w-two"><div class="card w-about"><span class="eyebrow">' + esc(L('wAbout')) + '</span><h2>' + esc(L('wAboutH')) + '</h2>' + paras.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
         (elig.length ? '<h3>' + esc(L('wWho')) + '</h3><ul>' + elig.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
         '<h3>' + esc(L('wReady')) + '</h3><ul><li>' + esc(L('wReady1')) + '</li><li>' + esc(L('wReady2')) + '</li><li>' + esc(L('wReady3')) + '</li></ul></div>' +
         '<div id="how" class="card w-how"><h2>' + esc(L('wHow')) + '</h2><ol class="w-steps">' + steps + '</ol>' + (open ? '<a class="btn btn-red" href="' + href('mpp4u', 'apply') + '" style="justify-content:center">' + ic(HEART, 18, '#fff') + esc(L('wApply')) + '</a>' : '') +
