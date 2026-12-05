@@ -298,7 +298,7 @@
   /* ------------------------------------------------------------ pages + order system (orders.js) */
   var PAGES = { home: pageHome, catalogue: pageCatalogue, about: pageAbout, terms: pageTerms };
   if (window.MPP_EXT) {
-    var ext = window.MPP_EXT({ esc: esc, txt: txt, L: L, T: T, f: f, rows: rows, img: img, href: href, ic: ic, I: I, S: S, banner: banner, store: store,
+    var ext = window.MPP_EXT({ esc: esc, txt: txt, L: L, T: T, f: f, rows: rows, img: img, pdf: pdf, href: href, ic: ic, I: I, S: S, banner: banner, store: store,
       parts: parts, route: function () { return route(); }, render: function (k) { render(k); } });
     Object.keys(ext.ui || {}).forEach(function (lg) { Object.keys(ext.ui[lg]).forEach(function (k) { UI[lg][k] = ext.ui[lg][k]; }); });
     Object.keys(ext.pages || {}).forEach(function (p) { PAGES[p] = ext.pages[p]; });

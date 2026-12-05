@@ -17,6 +17,11 @@ window.MPP_CONFIG = {
   // Leave empty until it's set up – visitors are then asked to contact MPP Inc.
   API_URL: 'https://script.google.com/macros/s/AKfycbzO84qxIJo-az7WKf9U6VhngGRXoCm1UmkbDqfV3w4iYTHagFn5dB5q_OFwVutRVq_dIg/exec',
 
+  // Link to the blank Business Order Form (Google Drive share link or file ID).
+  // Easier: paste it in the content Sheet, Documents tab, row "Business Order Form",
+  // column drive_link – that one is used first. This is only a fallback.
+  BUSINESS_ORDER_FORM_URL: '',
+
   // Largest file a student or admin may upload, in MB.
   // Keep the same as MAX_FILE_MB in the Apps Script.
   MAX_FILE_MB: 5,

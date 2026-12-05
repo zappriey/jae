@@ -53,7 +53,7 @@ var COLS = {
     'product', 'quantity', 'budget', 'neededBy', 'purpose', 'sizes', 'planPref', 'notes', 'designFiles',
     'reviewedBy', 'reviewNote', 'quoteNo', 'quoteTotal', 'quoteValidUntil', 'quoteFileId', 'quoteFileName', 'quoteSentAt',
     'plan', 'acceptedName', 'acceptedAt', 'invoiceNo', 'amountDue', 'invoiceDueDate', 'invoiceFileId', 'invoiceFileName', 'invoiceSentAt',
-    'paidTotal', 'balanceDue', 'closeReason', 'pic', 'adminNotes', 'lastReminder', 'folderId'],
+    'paidTotal', 'balanceDue', 'closeReason', 'pic', 'adminNotes', 'lastReminder', 'folderId', 'bofFile'],
   Payments: ['id', 'ref', 'created', 'kind', 'amount', 'paidDate', 'fileId', 'fileName', 'status', 'checkedBy', 'checkedAt', 'note'],
   Activity: ['time', 'ref', 'who', 'action', 'detail', 'public'],
   Settings: ['key', 'value', 'about']
@@ -110,6 +110,7 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
   var a = String(body.action || '');
   try {
+    ensureHeaders_();
     if (PUBLIC[a]) return json_(PUBLIC[a](body));
     if (ADMIN[a]) {
       var who = session_(body.session);
@@ -144,16 +145,19 @@ var PUBLIC = {
     var files = (b.files || []).slice(0, CONFIG.MAX_DESIGN_FILES);
     if (!files.length) fail_('Attach your design.');
     files.forEach(checkFile_);
+    if (!b.bof) fail_('Attach your filled-in Business Order Form.');
+    checkFile_(b.bof);
     if (tooMany_('req_' + v.email, CONFIG.MAX_REQUESTS_PER_HOUR) || tooMany_('req_all', 60)) fail_('Too many requests. Please try again in an hour.');
 
     return locked_(function () {
       var ref = nextRef_();
       var folder = DriveApp.getFolderById(folderId_()).createFolder(ref + ' – ' + v.name);
       var saved = files.map(function (f, i) { var file = saveFile_(folder, f, 'Design ' + (i + 1)); return { id: file.getId(), name: file.getName() }; });
+      var bofSaved = saveFile_(folder, b.bof, 'Business Order Form');
       var now = new Date();
       var o = Object.assign(v, {
         ref: ref, token: 'k' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8),
-        created: now, updated: now, status: ST.NEW, designFiles: JSON.stringify(saved), folderId: folder.getId(), paidTotal: 0, balanceDue: ''
+        created: now, updated: now, status: ST.NEW, designFiles: JSON.stringify(saved), bofFile: JSON.stringify({ id: bofSaved.getId(), name: bofSaved.getName() }), folderId: folder.getId(), paidTotal: 0, balanceDue: ''
       });
       insert_('Orders', o);
       log_(ref, o.name, 'Request submitted', v.product + ' × ' + v.quantity, true);
@@ -266,13 +270,14 @@ var ADMIN = {
     var o = mustFind_(b.ref);
     var full = {}; COLS.Orders.forEach(function (k) { if (k !== 'token') full[k] = o[k] instanceof Date ? iso_(o[k]) : o[k]; });
     full.designFiles = parseFiles_(o.designFiles);
+    full.bofFile = parseObj_(o.bofFile);
     return { ok: true, order: full, payments: payments_(o.ref).map(cleanRow_).reverse(), activity: rows_('Activity').filter(function (a) { return a.ref === o.ref; }).map(cleanRow_).reverse(),
       trackLink: trackLink_(o) };
   },
 
   file: function (b) {
     var o = mustFind_(b.ref);
-    var ids = parseFiles_(o.designFiles).map(function (f) { return f.id; }).concat([o.quoteFileId, o.invoiceFileId]).concat(payments_(o.ref).map(function (p) { return p.fileId; }));
+    var ids = parseFiles_(o.designFiles).map(function (f) { return f.id; }).concat([parseObj_(o.bofFile).id, o.quoteFileId, o.invoiceFileId]).concat(payments_(o.ref).map(function (p) { return p.fileId; }));
     if (!b.fileId || ids.indexOf(b.fileId) < 0) fail_('File not found on this order.');
     return fileOut_(b.fileId);
   },
@@ -525,7 +530,7 @@ function publicOrder_(o) {
   var pays = payments_(o.ref).map(function (p) { return { kind: p.kind, amount: num_(p.amount), paidDate: ymd_(p.paidDate), status: p.status, note: p.status === 'Rejected' ? p.note : '', created: iso_(p.created) }; }).reverse();
   return {
     ref: o.ref, status: o.status, created: iso_(o.created), name: o.name, org: o.org, product: o.product, quantity: o.quantity, budget: num_(o.budget),
-    neededBy: ymd_(o.neededBy), purpose: o.purpose, sizes: o.sizes, planPref: o.planPref, designFiles: parseFiles_(o.designFiles).map(function (f) { return f.name; }),
+    neededBy: ymd_(o.neededBy), purpose: o.purpose, sizes: o.sizes, planPref: o.planPref, designFiles: parseFiles_(o.designFiles).map(function (f) { return f.name; }), bofFile: parseObj_(o.bofFile).name || '',
     reviewNote: o.status === ST.REJECTED ? o.reviewNote : '', closeReason: CLOSED.indexOf(o.status) >= 0 ? o.closeReason : '',
     quote: o.quoteFileId ? { no: o.quoteNo, total: num_(o.quoteTotal), validUntil: ymd_(o.quoteValidUntil), sent: iso_(o.quoteSentAt), expired: expired_(o) } : null,
     plan: o.plan, acceptedAt: iso_(o.acceptedAt),
@@ -559,7 +564,10 @@ function rows_(name) {
   var data = sheet_(name).getDataRange().getValues(), head = data[0];
   return data.slice(1).map(function (r, i) { var o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; });
 }
-function insert_(name, obj) { sheet_(name).appendRow(COLS[name].map(function (k) { return safeCell_(obj[k] == null ? '' : obj[k]); })); }
+function insert_(name, obj) {
+  var sh = sheet_(name), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  sh.appendRow(head.map(function (k) { return safeCell_(obj[k] == null ? '' : obj[k]); }));
+}
 function setRow_(name, obj, patch) {
   Object.keys(patch).forEach(function (k) { obj[k] = patch[k]; });
   var sh = sheet_(name), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
@@ -587,6 +595,21 @@ function allSettings_() {
 }
 function setting_(k) { return allSettings_()[k]; }
 function cleanRow_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') o[k] = r[k] instanceof Date ? iso_(r[k]) : r[k]; }); return o; }
+function parseObj_(s) { try { return JSON.parse(s || '{}') || {}; } catch (e) { return {}; } }
+/* Adds any new column (e.g. after an update) to the end of each tab's heading row. */
+function ensureHeaders_() {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('headers_ok_v2')) return;
+  Object.keys(COLS).forEach(function (name) {
+    var sh = sheet_(name); if (!sh) return;
+    var lastCol = Math.max(1, sh.getLastColumn());
+    var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+    COLS[name].forEach(function (c) {
+      if (head.indexOf(c) < 0) { head.push(c); sh.getRange(1, head.length).setValue(c); }
+    });
+  });
+  cache.put('headers_ok_v2', '1', 21600);
+}
 function parseFiles_(s) { try { return JSON.parse(s || '[]'); } catch (e) { return []; } }
 
 /* files */

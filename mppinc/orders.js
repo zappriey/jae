@@ -9,13 +9,14 @@
     en: {
       quoteTitle: 'Request a Quote', quoteSub: 'Tell us what your club or programme wants to produce under the UPSI name. MPP Inc reviews your request and sends you a quotation – no account needed.',
       trackTitle: 'Track my order', trackSub: 'See where your order is, view your quotation and invoice, and upload payment receipts.', trackOrder: 'Track my order',
-      qs1: 'Request', qs1d: 'Send your order details and design', qs2: 'MPP review', qs2d: 'We check it can be produced under the UPSI name', qs3: 'Quotation', qs3d: 'Accept it to continue, or decline to cancel',
+      qs1: 'Request', qs1d: 'Download and fill in the Business Order Form, then send it with your design', qs2: 'MPP review', qs2d: 'We check it can be produced under the UPSI name', qs3: 'Quotation', qs3d: 'Accept it to continue, or decline to cancel',
       qs4: 'Invoice and payment', qs4d: 'Pay in full or a 50% deposit', qs5: 'Production', qs5d: 'Collect your order confirmation at the office',
       secYou: 'Your details', secWhat: 'What you want to produce', secDesign: 'Design and payment',
       fName: 'Full name', fMatric: 'Matric or staff number', fPhone: 'Phone number', fEmail: 'Email', fEmailHint: 'Updates and your private tracking link are sent here.',
       fOrg: 'Club, faculty or organisation', fPosition: 'Your position', optional: 'optional', fProduct: 'Product', fProductHint: 'Chosen from the Catalogue. You can change it here.', other: 'Other (describe it in the notes)', choose: 'Choose…', changeInCat: 'See the Catalogue',
       fQty: 'Quantity (pieces)', fQtyHint: 'Total number of pieces.', fBudget: 'Budget (RM)', fBudgetHint: 'Your total budget, so we can suggest options that fit.', fNeeded: 'Needed by', fNeededHint: 'Allow at least 1 month for production.',
       fPurpose: 'Event or purpose', fSizes: 'Size breakdown', fSizesPh: 'e.g. S 10, M 20, L 20, XL 10', fDesign: 'Design files', fDesignHint: 'Front and back design showing exactly how the UPSI name or logo will appear. PDF, JPG or PNG, up to {n} MB each, {m} files at most.',
+      bofTitle: 'Business Order Form', bofDownload: 'Business Order Form (PDF)', bofShort: 'Download form (PDF)', bofHint: 'The form you downloaded in step 1, filled in and signed. PDF, JPG or PNG, up to {n} MB.', bofMissing: "Don't have it yet?", bofGet: 'Download the form', bofAsk: 'Ask MPP Inc for the Business Order Form: {email}', required: 'Required', errBof: 'Attach your filled-in Business Order Form.', bofAttached: 'Business Order Form attached',
       addFile: 'Add file', chooseFile: 'Choose file', dropHere: 'or drag files here', remove: 'Remove', fPlan: 'How do you plan to pay?', fPlanHint: 'You can still change this when you accept the quotation.',
       planFull: 'Full payment', planFullD: 'Pay the whole amount after the invoice', planDep: '50% deposit', planDepD: 'Pay half first, the balance before collection',
       fNotes: 'Anything else we should know?', fDeclare: 'I confirm this production is for the purpose above and that the UPSI name or logo will only be used as approved by MPP Inc.',
@@ -65,13 +66,14 @@
     ms: {
       quoteTitle: 'Mohon Sebut Harga', quoteSub: 'Beritahu kami apa yang ingin dihasilkan oleh kelab atau program anda atas nama UPSI. MPP Inc akan menyemak permohonan anda dan menghantar sebut harga – tiada akaun diperlukan.',
       trackTitle: 'Semak tempahan saya', trackSub: 'Lihat status tempahan, sebut harga dan invois anda, serta muat naik resit pembayaran.', trackOrder: 'Semak tempahan saya',
-      qs1: 'Permohonan', qs1d: 'Hantar butiran tempahan dan reka bentuk', qs2: 'Semakan MPP', qs2d: 'Kami pastikan ia boleh dihasilkan atas nama UPSI', qs3: 'Sebut harga', qs3d: 'Terima untuk teruskan, atau tolak untuk membatalkan',
+      qs1: 'Permohonan', qs1d: 'Muat turun dan isi Borang Pesanan Perniagaan, kemudian hantar bersama reka bentuk anda', qs2: 'Semakan MPP', qs2d: 'Kami pastikan ia boleh dihasilkan atas nama UPSI', qs3: 'Sebut harga', qs3d: 'Terima untuk teruskan, atau tolak untuk membatalkan',
       qs4: 'Invois dan bayaran', qs4d: 'Bayar penuh atau deposit 50%', qs5: 'Penghasilan', qs5d: 'Ambil pengesahan tempahan di pejabat',
       secYou: 'Butiran anda', secWhat: 'Apa yang ingin dihasilkan', secDesign: 'Reka bentuk dan bayaran',
       fName: 'Nama penuh', fMatric: 'Nombor matrik atau staf', fPhone: 'Nombor telefon', fEmail: 'Emel', fEmailHint: 'Makluman dan pautan semakan peribadi anda dihantar ke sini.',
       fOrg: 'Kelab, fakulti atau organisasi', fPosition: 'Jawatan anda', optional: 'pilihan', fProduct: 'Produk', fProductHint: 'Dipilih dari Katalog. Anda boleh menukarnya di sini.', other: 'Lain-lain (terangkan dalam catatan)', choose: 'Pilih…', changeInCat: 'Lihat Katalog',
       fQty: 'Kuantiti (helai)', fQtyHint: 'Jumlah keseluruhan helai.', fBudget: 'Bajet (RM)', fBudgetHint: 'Jumlah bajet anda, supaya kami boleh mencadangkan pilihan yang sesuai.', fNeeded: 'Diperlukan pada', fNeededHint: 'Peruntukkan sekurang-kurangnya 1 bulan untuk penghasilan.',
       fPurpose: 'Acara atau tujuan', fSizes: 'Pecahan saiz', fSizesPh: 'cth. S 10, M 20, L 20, XL 10', fDesign: 'Fail reka bentuk', fDesignHint: 'Reka bentuk depan dan belakang yang menunjukkan cara nama atau logo UPSI digunakan. PDF, JPG atau PNG, maksimum {n} MB setiap satu, paling banyak {m} fail.',
+      bofTitle: 'Borang Pesanan Perniagaan', bofDownload: 'Borang Pesanan Perniagaan (PDF)', bofShort: 'Muat turun borang (PDF)', bofHint: 'Borang yang dimuat turun dalam langkah 1, telah diisi dan ditandatangani. PDF, JPG atau PNG, maksimum {n} MB.', bofMissing: 'Belum ada borang?', bofGet: 'Muat turun borang', bofAsk: 'Dapatkan Borang Pesanan Perniagaan daripada MPP Inc: {email}', required: 'Wajib', errBof: 'Lampirkan Borang Pesanan Perniagaan yang telah diisi.', bofAttached: 'Borang Pesanan Perniagaan dilampirkan',
       addFile: 'Tambah fail', chooseFile: 'Pilih fail', dropHere: 'atau seret fail ke sini', remove: 'Buang', fPlan: 'Bagaimana anda bercadang membayar?', fPlanHint: 'Anda masih boleh menukarnya semasa menerima sebut harga.',
       planFull: 'Bayaran penuh', planFullD: 'Bayar jumlah penuh selepas invois', planDep: 'Deposit 50%', planDepD: 'Bayar separuh dahulu, baki sebelum pengambilan',
       fNotes: 'Ada perkara lain yang perlu kami tahu?', fDeclare: 'Saya mengesahkan penghasilan ini adalah untuk tujuan di atas dan nama atau logo UPSI hanya akan digunakan seperti yang diluluskan oleh MPP Inc.',
@@ -132,6 +134,7 @@
     }
     function review() { var s = settings || {}; return (H.S.lang === 'ms' ? s.reviewTime_ms : s.reviewTime_en) || (H.S.lang === 'ms' ? 'dalam tempoh seminggu' : 'within a week'); }
     function errMsg(err) {
+      if (err && !err.server && !err.notSetup && window.console) console.warn('MPP order system:', err);
       if (err && err.notSetup) return Lf('errNotSetup', { email: H.T('contact.email') });
       if (err && err.server) return Lf('errServer', { msg: err.message });
       return L('errNetwork');
@@ -184,6 +187,15 @@
     function form(name) { return FORMS[name] || (FORMS[name] = newForm()); }
 
     /* ---------------------------------------------------------------- Request a Quote */
+    function bofLink() {
+      var row = H.rows('Documents').filter(function (x) { return x.key === 'bof' || /business order/i.test(x.title_en || ''); })[0];
+      return H.pdf((row && String(row.drive_link || '').trim()) || CFG.BUSINESS_ORDER_FORM_URL || '');
+    }
+    function bofButton() {
+      var l = bofLink();
+      if (!l) return '<span class="hint">' + esc(Lf('bofAsk', { email: H.T('contact.email') })) + '</span>';
+      return '<a class="btn btn-navy btn-sm bof-btn" href="' + esc(l.view) + '" target="_blank" rel="noopener">' + ic('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3', 16) + esc(L('bofShort')) + '</a>';
+    }
     function products() { return H.rows('Products'); }
     function productImage(name) { var p = products().filter(function (x) { return x.name_en === name; })[0]; return p ? H.img(p.image, 400) : ''; }
     function pageQuote() {
@@ -198,7 +210,7 @@
           '<div class="ref"><span>' + esc(L('refLabel')) + '</span><strong>' + esc(F.ref) + '</strong><small>' + esc(L('refHint')) + '</small></div>' +
           '<div class="actions"><a class="btn btn-red" href="' + trackHref(F.ref, F.token) + '">' + esc(L('openOrder')) + '</a><a class="btn btn-line" href="' + href('catalogue') + '">' + esc(L('backCat')) + '</a></div></div></div></section>';
       }
-      var steps = '<ol class="pay-steps five">' + [1, 2, 3, 4, 5].map(function (n, i) { return '<li class="card' + (i === 0 ? ' on' : '') + '"><span class="num">' + n + '</span><span><strong>' + esc(L('qs' + n)) + '</strong><small>' + esc(L('qs' + n + 'd')) + '</small></span></li>'; }).join('') + '</ol>';
+      var steps = '<ol class="pay-steps five">' + [1, 2, 3, 4, 5].map(function (n, i) { return '<li class="card' + (i === 0 ? ' on' : '') + '"><span class="num">' + n + '</span><span class="stack" style="gap:8px"><span><strong>' + esc(L('qs' + n)) + '</strong><small>' + esc(L('qs' + n + 'd')) + '</small></span>' + (i === 0 ? bofButton() : '') + '</span></li>'; }).join('') + '</ol>';
       var names = products().map(function (p) { return p.name_en; });
       var opts = [['', L('choose')]].concat(products().map(function (p) { return [p.name_en, H.f(p, 'name')]; })).concat([['Other', L('other')]]);
       if (F.v.product && names.indexOf(F.v.product) < 0 && F.v.product !== 'Other') opts.push([F.v.product, F.v.product]);
@@ -225,7 +237,9 @@
           field(F, 'sizes', 'fSizes', '<textarea id="of-sizes" data-of="quote:sizes" rows="2" maxlength="500" placeholder="' + esc(L('fSizesPh')) + '">' + esc(F.v.sizes || '') + '</textarea>', { optional: true, wide: true }) +
         '</div></fieldset>' +
         '<fieldset><legend><span class="lnum">3</span>' + esc(L('secDesign')) + '</legend><div class="fields">' +
-          '<div class="field wide"><span class="lbl" id="of-design-lbl">' + esc(L('fDesign')) + '</span><span class="hint" id="of-design-hint">' + esc(Lf('fDesignHint', { n: MAXMB, m: MAXFILES })) + '</span>' + filesBox(F, 'quote', 'design', true) + '</div>' +
+          '<div class="field wide"><div class="up-pair"><div class="up-box"><span class="lbl" id="of-design-lbl">' + esc(L('fDesign')) + '</span><span class="hint" id="of-design-hint">' + esc(Lf('fDesignHint', { n: MAXMB, m: MAXFILES })) + '</span>' + filesBox(F, 'quote', 'design', true) + '</div>' +
+          '<div class="up-box"><span class="lbl" id="of-bof-lbl">' + esc(L('bofTitle')) + ' <span class="req">' + esc(L('required')) + '</span></span><span class="hint" id="of-bof-hint">' + esc(Lf('bofHint', { n: MAXMB })) + '</span>' +
+          (bofLink() ? '<a class="bof-link" href="' + esc(bofLink().view) + '" target="_blank" rel="noopener">' + esc(L('bofMissing')) + ' ' + esc(L('bofGet')) + '</a>' : '') + filesBox(F, 'quote', 'bof', false) + '</div></div></div>' +
           '<div class="field wide"><span class="lbl">' + esc(L('fPlan')) + '</span><span class="hint">' + esc(L('fPlanHint')) + '</span>' + planOpts(F, 'quote', 'planPref', [['full', L('planFull'), L('planFullD')], ['deposit', L('planDep'), L('planDepD')]]) + '</div>' +
           field(F, 'notes', 'fNotes', '<textarea id="of-notes" data-of="quote:notes" rows="3" maxlength="1000">' + esc(F.v.notes || '') + '</textarea>', { optional: true, wide: true }) +
         '</div></fieldset>' +
@@ -247,6 +261,7 @@
       if (!e.budget && !(parseFloat(v.budget) > 0)) e.budget = L('errBudget');
       if (!e.neededBy && String(v.neededBy) < O.today()) e.neededBy = L('errDate');
       if (!(F.files.design || []).length) e.design = L('errDesign');
+      if (!(F.files.bof || []).length) e.bof = L('errBof');
       if (!v.declare) e.declare = L('errTick');
       if (!v.consent) e.consent = L('errTick');
       return e;
@@ -256,11 +271,11 @@
       F.err = validateQuote(F);
       if (Object.keys(F.err).length) { F.status = 'error'; F.msg = L('errSummary'); H.render(true); focusFirstError(); return; }
       F.status = 'sending'; F.msg = ''; H.render(true);
-      Promise.all((F.files.design || []).map(O.readFile)).then(function (files) {
-        var v = F.v;
+      Promise.all((F.files.design || []).concat(F.files.bof || []).map(O.readFile)).then(function (all) {
+        var v = F.v, bof = all.pop(), files = all;
         return O.api('submit', { name: v.name, matric: v.matric, phone: v.phone, email: v.email, org: v.org, position: v.position || '', product: v.product, quantity: v.quantity,
           budget: v.budget, neededBy: v.neededBy, purpose: v.purpose, sizes: v.sizes || '', planPref: v.planPref, notes: v.notes || '', declare: !!v.declare, consent: !!v.consent,
-          website: v.website || '', lang: H.S.lang, files: files });
+          website: v.website || '', lang: H.S.lang, files: files, bof: bof });
       }).then(function (out) {
         remember({ ref: out.ref, token: out.token, product: F.v.product, qty: F.v.quantity });
         FORMS.quote = newForm(); FORMS.quote.status = 'done'; FORMS.quote.ref = out.ref; FORMS.quote.token = out.token;
@@ -394,7 +409,7 @@
       var chipHtml = needs ? O.chip(L('actionNeeded'), 'action') : O.chip(O.statusLabel(o.status, lang()), st.kind);
       var docs = (o.quote ? docRow(L('quotation') + ' ' + o.quote.no, d(o.quote.sent) + ' · ' + rm(o.quote.total), 'quote') : '') +
         (o.invoice ? docRow(L('invoice') + ' ' + o.invoice.no, d(o.invoice.sent) + ' · ' + rm(o.invoice.amountDue), 'invoice') : '') +
-        '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(L('yourRequest')) + '</strong><small>' + esc(d(o.created)) + ' · ' + esc(Lf('designAttached', { n: (o.designFiles || []).length })) + '</small></span></div>';
+        '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(L('yourRequest')) + '</strong><small>' + esc(d(o.created)) + ' · ' + esc(Lf('designAttached', { n: (o.designFiles || []).length })) + (o.bofFile ? ' · ' + esc(L('bofAttached')) : '') + '</small></span></div>';
       var pays = (o.payments || []).map(function (p) {
         var k = p.status === 'Verified' ? 'ok' : p.status === 'Rejected' ? 'grey' : 'action';
         return '<div class="doc-row"><span class="dt"><strong>' + esc(kindLabel(p.kind)) + ' · ' + rm(p.amount) + '</strong><small>' + esc(d(p.paidDate)) + '</small></span>' + O.chip(L({ Pending: 'psPending', Verified: 'psVerified', Rejected: 'psRejected' }[p.status]), k) + '</div>';
