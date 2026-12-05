@@ -17,6 +17,9 @@ var CONFIG = {
   NOTIFY_EMAILS: 'pic@example.com',
   // Full address of the website, used for links in emails (no # at the end).
   SITE_URL: 'https://zappriey.github.io/jae/mppinc/',
+  // The website content Sheet (Products, prices…) that admins edit from the admin page.
+  // The account that runs this script must own it or be an Editor on it.
+  CONTENT_SHEET_ID: '1kQ4UPoDLlphB1ijQyjJadaw9PQLSsZrg',
   // Leave empty: setup() creates a private folder. Or paste an existing private folder ID.
   FOLDER_ID: '',
   // Largest file a student or admin may upload, in MB (keep the same as MAX_FILE_MB in config.js).
@@ -420,6 +423,59 @@ var ADMIN = {
     return { ok: true, settings: allSettings_() };
   },
 
+  /* ---- catalogue (content Sheet) ---- */
+  catGet: function () {
+    var ss = content_(), out = {};
+    CAT_TABS.forEach(function (name) {
+      var sh = ss.getSheetByName(name);
+      if (!sh) { out[name] = { missing: true, headers: [], rows: [] }; return; }
+      var data = sh.getDataRange().getDisplayValues(), head = data[0] || [];
+      out[name] = { headers: head, rows: data.slice(1).map(function (r, i) { var o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; })
+        .filter(function (o) { return head.some(function (h) { return String(o[h]).trim() !== ''; }); }) };
+    });
+    return { ok: true, tabs: out, sheetUrl: ss.getUrl() };
+  },
+
+  catSave: function (b, who) {
+    return locked_(function () {
+      var sh = catSheet_(b.tab), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+      var vals = b.values || {}, row = parseInt(b.row, 10);
+      var cells = head.map(function (h) { return Object.prototype.hasOwnProperty.call(vals, h) ? catCell_(vals[h]) : null; });
+      if (row) {
+        catCheck_(sh, head, row, b.match);
+        var cur = sh.getRange(row, 1, 1, head.length).getValues()[0];
+        sh.getRange(row, 1, 1, head.length).setValues([cells.map(function (c, j) { return c === null ? cur[j] : c; })]);
+      } else {
+        sh.appendRow(cells.map(function (c) { return c === null ? '' : c; }));
+      }
+      log_('', who, 'Catalogue ' + (row ? 'updated' : 'added') + ' (' + b.tab + ')', catName_(vals), false);
+      return ADMIN.catGet();
+    });
+  },
+
+  catDelete: function (b, who) {
+    return locked_(function () {
+      var sh = catSheet_(b.tab), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0], row = parseInt(b.row, 10);
+      if (!(row >= 2)) fail_('Row not found.');
+      catCheck_(sh, head, row, b.match);
+      sh.deleteRow(row);
+      log_('', who, 'Catalogue deleted (' + b.tab + ')', catName_(b.match || {}), false);
+      return ADMIN.catGet();
+    });
+  },
+
+  catImage: function (b, who) {
+    if (!b.file) fail_('Choose a photo.');
+    var f = b.file;
+    if (!/^image\/(jpeg|png|webp)$/.test(String(f.type)) && !/\.(jpe?g|png|webp)$/i.test(f.name)) fail_('Use a JPG, PNG or WebP photo.');
+    if (f.data.length * 0.75 > CONFIG.MAX_FILE_MB * 1048576) fail_('The photo must be ' + CONFIG.MAX_FILE_MB + ' MB or smaller.');
+    var file = saveFile_(imageFolder_(), f, 'Website photo');
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+    catch (e) { fail_('The photo was saved, but Google Drive didn\'t allow sharing it publicly. Share it as "Anyone with the link – Viewer" in Drive, then paste its link.'); }
+    log_('', who, 'Website photo uploaded', f.name, false);
+    return { ok: true, id: file.getId(), name: file.getName() };
+  },
+
   settingsGet: function () { return { ok: true, settings: allSettings_() }; },
   settingsSave: function (b, who) {
     var sh = db_().getSheetByName('Settings'), data = sh.getDataRange().getValues();
@@ -449,6 +505,40 @@ PUBLIC.login = function (b) {
   log_('', name, 'Admin signed in', '', false);
   return { ok: true, session: tok, name: name };
 };
+
+/* ======================================================================= catalogue helpers */
+var CAT_TABS = ['Products', 'Jersey_Prices', 'Corporate_Prices', 'Add_ons'];
+function content_() {
+  if (!CONFIG.CONTENT_SHEET_ID) fail_('Set CONTENT_SHEET_ID in the Apps Script CONFIG.');
+  try { return SpreadsheetApp.openById(CONFIG.CONTENT_SHEET_ID); }
+  catch (e) { fail_('The order system can\'t open the website content Sheet. Make sure the Google account that runs the Apps Script owns it or is an Editor on it.'); }
+}
+function catSheet_(tab) {
+  if (CAT_TABS.indexOf(tab) < 0) fail_('This table can\'t be edited here.');
+  var sh = content_().getSheetByName(tab);
+  if (!sh) fail_('The content Sheet has no "' + tab + '" tab.');
+  return sh;
+}
+/* Make sure the row still holds what the admin saw, so a row that moved isn't overwritten. */
+function catCheck_(sh, head, row, match) {
+  if (row > sh.getLastRow()) fail_('This row no longer exists. Reload and try again.');
+  var cur = sh.getRange(row, 1, 1, head.length).getDisplayValues()[0];
+  var same = head.every(function (h, j) { return !match || !Object.prototype.hasOwnProperty.call(match, h) || String(match[h]) === String(cur[j]); });
+  if (!same) fail_('Someone changed this table since you opened it. Reload and try again.');
+}
+function catCell_(v) {
+  v = String(v == null ? '' : v).trim().slice(0, 2000);
+  if (/^-?\d+(\.\d+)?$/.test(v) && !/^0\d/.test(v)) return v; // numbers stay numbers
+  return safeCell_(v);
+}
+function catName_(o) { return String(o.name_en || o.collar_en || o.type_en || o.item_en || '').slice(0, 80); }
+function imageFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('IMAGE_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* recreate */ } }
+  var folder = DriveApp.createFolder('MPP Inc Website photos (public)');
+  props.setProperty('IMAGE_FOLDER_ID', folder.getId());
+  return folder;
+}
 
 /* ======================================================================= daily job */
 function daily() {

@@ -345,3 +345,4 @@ table.data td:first-child { font-weight: 700; color: var(--navy); }
   .step { gap: 14px; } .step .rail .num { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .lift, .lift:hover { transition: none; transform: none; } }
+.notice-wait > svg, .form-alert > svg, .notice-bal svg { flex-shrink: 0; }

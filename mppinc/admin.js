@@ -13,11 +13,20 @@
     cog: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     ext: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5', up: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+    shirt: 'M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z',
+    img: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
+    plus: 'M12 5v14M5 12h14', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
     check: 'M20 6L9 17l-5-5', x: 'M18 6L6 18M6 6l12 12', menu: 'M4 7h16M4 12h16M4 17h16', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v5M12 16.5v.5', back: 'M15 18l-6-6 6-6',
     link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0' };
 
   function parts() { return location.hash.replace(/^#\/?/, '').split('/'); }
-  function view() { var p = parts(); if (p[0] === 'o' && p[1]) return { v: 'order', ref: decodeURIComponent(p[1]) }; if (p[0] === 'settings') return { v: 'settings' }; return { v: 'list' }; }
+  function view() {
+    var p = parts();
+    if (p[0] === 'o' && p[1]) return { v: 'order', ref: decodeURIComponent(p[1]) };
+    if (p[0] === 'settings') return { v: 'settings' };
+    if (p[0] === 'catalogue') return { v: 'catalogue', tab: CAT[p[1]] ? p[1] : 'Products', row: p[2] || '' };
+    return { v: 'list' };
+  }
   function d(s) { return O.fmtDate(s, 'en'); }
   function form(n) { return A.forms[n] || (A.forms[n] = { v: {}, files: {}, err: {}, status: 'idle', msg: '' }); }
   function call(action, payload) {
@@ -37,7 +46,7 @@
 
   /* ---------------------------------------------------------------- shell */
   function shell(active, body) {
-    var nav = [['list', '#/', I.inbox, 'Orders'], ['settings', '#/settings', I.cog, 'Order settings']];
+    var nav = [['list', '#/', I.inbox, 'Orders'], ['catalogue', '#/catalogue', I.shirt, 'Catalogue'], ['settings', '#/settings', I.cog, 'Order settings']];
     var links = nav.map(function (n) { return '<a class="side-link" href="' + n[1] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[2]) + n[3] + '</a>'; }).join('') +
       '<a class="side-link" href="index.html" target="_blank" rel="noopener">' + ic(I.ext) + 'View website</a>';
     return '<div class="admin">' +
@@ -252,6 +261,115 @@
     return shell('settings', body);
   }
 
+  /* ---------------------------------------------------------------- catalogue (content Sheet) */
+  var CAT = {
+    Products: { title: 'Products', add: 'Add product', note: 'The products shown in the Catalogue. Lower "order" numbers show first.', cols: [
+      ['name_en', 'Name (English)', 'text', '', true], ['name_ms', 'Name (Malay)', 'text', '', true], ['desc_en', 'Description (English)', 'area'], ['desc_ms', 'Description (Malay)', 'area'],
+      ['price_from', '"From" price (RM)', 'money', 'Leave empty to show "Price on request".'],
+      ['prices', '"View prices" button opens', 'select', '', false, [['', 'Nothing – show "How to order" instead'], ['jersey', 'Jersey price list'], ['corporate', 'Corporate price list']]],
+      ['image', 'Photo', 'image'], ['order', 'Order on the page', 'number', 'Lower numbers show first.'], ['show', 'Show on the website', 'yesno']] },
+    Jersey_Prices: { title: 'Jersey prices', add: 'Add row', note: 'One row per collar style and fabric. Prices are per piece in RM.', cols: [
+      ['collar_en', 'Collar (English)', 'text', '', true], ['collar_ms', 'Collar (Malay)', 'text'], ['fabric', 'Fabric', 'text', '', true],
+      ['short_sleeve', 'Short sleeve (RM)', 'money'], ['long_sleeve', 'Long sleeve (RM)', 'money'], ['muslimah', 'Muslimah (RM)', 'money']] },
+    Corporate_Prices: { title: 'Corporate prices', add: 'Add type', note: 'Prices are per piece in RM.', cols: [
+      ['type_en', 'Type (English)', 'text', '', true], ['type_ms', 'Type (Malay)', 'text'], ['desc_en', 'Description (English)', 'area'], ['desc_ms', 'Description (Malay)', 'area'],
+      ['men', 'Men (RM)', 'money'], ['women', 'Women (RM)', 'money'], ['min_qty', 'Minimum quantity', 'number']] },
+    Add_ons: { title: 'Add-ons', add: 'Add item', note: 'Extra charges shown under the price lists.', cols: [
+      ['group', 'Group', 'select', '', true, [['size', 'Size surcharge (3XL and up)'], ['jersey', 'Jersey add-on'], ['corporate', 'Corporate add-on']]],
+      ['item_en', 'Item (English)', 'text', '', true], ['item_ms', 'Item (Malay)', 'text'], ['price', 'Price (RM)', 'money']] }
+  };
+  function driveId(u) { var s = String(u || '').trim(), m = s.match(/\/d\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/); return m ? m[1] : /^[\w-]{25,}$/.test(s) ? s : ''; }
+  function imgSrc(u) { var id = driveId(u); return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400' : String(u || ''); }
+  function colsFor(tab) {
+    var spec = CAT[tab], known = spec.cols.map(function (c) { return c[0]; });
+    var extra = ((A.cat && A.cat[tab] && A.cat[tab].headers) || []).filter(function (h) { return h && known.indexOf(h) < 0; }).map(function (h) { return [h, h, 'text']; });
+    return spec.cols.concat(extra).filter(function (c) { return !A.cat || !A.cat[tab] || !A.cat[tab].headers.length || A.cat[tab].headers.indexOf(c[0]) >= 0; });
+  }
+  function loadCat() {
+    A.catLoading = true; A.error = ''; render();
+    call('catGet').then(function (out) { A.cat = out.tabs; A.catUrl = out.sheetUrl; A.catLoading = false; render(); }).catch(function (err) { A.catLoading = false; A.error = errText(err); render(); });
+  }
+  function isShown(r) { return !/^(no|false|hide|hidden|0)$/i.test(String(r.show || '').trim()); }
+  function pageCatalogue(v) {
+    if (!A.cat && !A.catLoading && !A.error) setTimeout(loadCat, 0);
+    var tab = v.tab, spec = CAT[tab];
+    var tabs = '<div class="pills cat-tabs" role="tablist" aria-label="Catalogue tables">' + Object.keys(CAT).map(function (t) { return '<a class="pill" role="tab" href="#/catalogue/' + t + '" aria-selected="' + (t === tab) + '" aria-pressed="' + (t === tab) + '">' + CAT[t].title + '</a>'; }).join('') + '</div>';
+    var head = topbar('Admin / Catalogue', 'Catalogue', '<button type="button" class="btn btn-line btn-sm" data-a="catreload">Refresh</button>' + (A.catUrl ? '<a class="btn btn-line btn-sm" href="' + esc(A.catUrl) + '" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'Open content Sheet</a>' : ''));
+    var info = '<div class="notice-wait">' + ic(I.info, 20, '#0E3A5C') + '<span>Changes are saved to the website content Google Sheet and show on the website within a minute or two (visitors may need to refresh). You can still edit the Sheet directly as well.</span></div>';
+    if (A.error) return shell('catalogue', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="catreload">Try again</button>');
+    if (!A.cat) return shell('catalogue', head + tabs + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading the catalogue…</div>');
+    var T = A.cat[tab];
+    if (T.missing) return shell('catalogue', head + tabs + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>The content Sheet has no "' + esc(tab) + '" tab.</span></div>');
+    if (v.row) return shell('catalogue', head + tabs + catEdit(tab, v.row));
+    var rows = T.rows.slice(), cols = colsFor(tab), list;
+    if (tab === 'Products') {
+      rows.sort(function (a, b) { return (parseFloat(a.order) || 999) - (parseFloat(b.order) || 999); });
+      list = '<div class="prod-grid">' + rows.map(function (r) {
+        return '<article class="card prod-card' + (isShown(r) ? '' : ' hidden-prod') + '"><div class="pimg">' + (r.image ? '<img src="' + esc(imgSrc(r.image)) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : ic(I.img, 32, '#8A97A6')) + '</div>' +
+          '<div class="pbody"><div class="row-between"><h3>' + esc(r.name_en || '(no name)') + '</h3>' + O.chip(isShown(r) ? 'Shown' : 'Hidden', isShown(r) ? 'ok' : 'grey') + '</div><small>' + esc(r.name_ms) + '</small>' +
+          '<span class="pprice">' + (String(r.price_from).trim() ? 'From RM ' + esc(O.money(r.price_from)) : 'Price on request') + '</span><span class="muted">Order: ' + esc(r.order || '–') + '</span>' +
+          '<div class="btnrow"><a class="btn btn-navy btn-sm" href="#/catalogue/Products/' + r._row + '">Edit</a><button type="button" class="btn btn-line btn-sm" data-a="catshow" data-row="' + r._row + '">' + (isShown(r) ? 'Hide' : 'Show') + '</button>' +
+          '<button type="button" class="btn btn-line btn-sm danger-btn" data-a="catdel" data-tab="Products" data-row="' + r._row + '">' + ic(I.trash, 16) + 'Delete</button></div></div></article>';
+      }).join('') + '</div>';
+    } else {
+      var lc = cols.filter(function (c) { return c[2] !== 'area'; });
+      list = '<div class="card a-table">' + (rows.length ? '<table class="otable"><thead><tr>' + lc.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '<th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr>' + lc.map(function (c) { var val = r[c[0]]; if (c[2] === 'money' && String(val).trim()) val = O.money(val); if (c[2] === 'select') { var o = (c[5] || []).filter(function (x) { return x[0] === r[c[0]]; })[0]; if (o) val = o[1]; } return '<td data-l="' + esc(c[1]) + '">' + esc(val) + '</td>'; }).join('') +
+          '<td class="go"><span class="btnrow" style="justify-content:flex-end"><a class="btn btn-line btn-sm" href="#/catalogue/' + tab + '/' + r._row + '">Edit</a><button type="button" class="btn btn-line btn-sm danger-btn" data-a="catdel" data-tab="' + tab + '" data-row="' + r._row + '" aria-label="Delete">' + ic(I.trash, 16) + '</button></span></td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="empty">No rows yet.</p>') + '</div>';
+    }
+    return shell('catalogue', head + tabs + info + '<div class="row-between"><p class="muted" style="margin:0">' + esc(spec.note) + '</p><a class="btn btn-red btn-sm" href="#/catalogue/' + tab + '/new">' + ic(I.plus, 16, '#fff') + esc(spec.add) + '</a></div>' + list);
+  }
+  function catRow(tab, row) { return (A.cat[tab].rows || []).filter(function (r) { return String(r._row) === String(row); })[0]; }
+  function catEdit(tab, row) {
+    var isNew = row === 'new', r = isNew ? null : catRow(tab, row), fn = 'cat-' + tab + '-' + row, F = form(fn);
+    if (!isNew && !r) return '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>This row no longer exists. <a href="#/catalogue/' + tab + '">Back to the list</a></span></div>';
+    var cols = colsFor(tab);
+    if (!F.v._init) {
+      cols.forEach(function (c) { F.v[c[0]] = r ? r[c[0]] : ''; });
+      if (isNew && tab === 'Products') { F.v.show = 'yes'; F.v.order = String((A.cat.Products.rows || []).reduce(function (m, x) { return Math.max(m, parseFloat(x.order) || 0); }, 0) + 1); }
+      if (isNew && tab === 'Add_ons') F.v.group = 'jersey';
+      F.v._init = true;
+    }
+    var fields = cols.map(function (c) {
+      var name = c[0], type = c[2] || 'text', hint = c[3] || '', ctl;
+      if (type === 'area') ctl = area(fn, name, 3);
+      else if (type === 'select') ctl = '<select id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '">' + (c[5] || []).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(F.v[name]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+      else if (type === 'yesno') ctl = '<label class="check"><input type="checkbox" data-a-yes="' + fn + ':' + name + '"' + (isShown({ show: F.v[name] }) ? ' checked' : '') + '><span>Show this product in the Catalogue</span></label>';
+      else if (type === 'image') {
+        var up = form(fn).status === 'uploading';
+        ctl = '<div class="img-field"><div class="pimg big">' + (F.v[name] ? '<img src="' + esc(imgSrc(F.v[name])) + '" alt="Current photo" onerror="this.style.display=\'none\'">' : ic(I.img, 32, '#8A97A6')) + '</div><div class="stack" style="gap:10px;flex:1;min-width:0">' +
+          '<label class="btn btn-line btn-sm" for="af-' + fn + '-upload" style="align-self:flex-start">' + (up ? '<span class="spin dark" aria-hidden="true"></span>Uploading…' : ic(I.up, 16) + 'Upload a photo') + '</label><input class="sr-only" id="af-' + fn + '-upload" type="file" accept="image/jpeg,image/png,image/webp" data-acat-img="' + fn + ':' + name + '"' + (up ? ' disabled' : '') + '>' +
+          '<span class="hint">JPG, PNG or WebP, up to ' + MAXMB + ' MB. A square photo with a plain background looks best.</span>' +
+          '<label class="hint" for="af-' + fn + '-' + name + '">Or paste a Google Drive link, file ID or file path</label>' + inp(fn, name, 'text', ' placeholder="https://drive.google.com/file/d/…"') + '</div></div>';
+        hint = '';
+      }
+      else ctl = inp(fn, name, type === 'money' || type === 'number' ? 'number' : 'text', type === 'money' ? ' step="0.01" min="0" inputmode="decimal"' : type === 'number' ? ' step="1" inputmode="numeric"' : '');
+      var wide = type === 'area' || type === 'image' || type === 'yesno';
+      return field(fn, name, c[1] + (c[4] ? '' : ''), ctl, hint, wide);
+    }).join('');
+    return '<form class="card pay-form" data-af="' + fn + '" data-cat="' + tab + ':' + row + '" novalidate><div class="row-between"><h2 style="font-size:22px">' + (isNew ? esc(CAT[tab].add) : 'Edit ' + esc(r.name_en || r.collar_en || r.type_en || r.item_en || 'row')) + '</h2><a href="#/catalogue/' + tab + '" class="btn btn-line btn-sm">' + ic(I.back, 16) + 'Back to ' + esc(CAT[tab].title) + '</a></div>' +
+      fAlert(fn) + '<div class="fields">' + fields + '</div><div class="btnrow">' + sbtn(fn, ic(I.check, 18, '#fff') + (isNew ? 'Add' : 'Save changes'), 'btn-navy') + '<a class="btn btn-line" href="#/catalogue/' + tab + '">Cancel</a>' +
+      (isNew ? '' : '<button type="button" class="linkbtn danger" data-a="catdel" data-tab="' + tab + '" data-row="' + row + '">Delete this row</button>') + '</div></form>';
+  }
+  function matchOf(tab, row) { var r = catRow(tab, row), m = {}; if (r) A.cat[tab].headers.forEach(function (h) { m[h] = r[h]; }); return m; }
+  function saveCat(fn, tab, row) {
+    var F = form(fn), cols = colsFor(tab), e = {}, vals = {};
+    cols.forEach(function (c) {
+      var v = String(F.v[c[0]] == null ? '' : F.v[c[0]]).trim();
+      if (c[4] && !v) e[c[0]] = 'Fill in this field.';
+      if (c[2] === 'money' && v && !(parseFloat(v) >= 0)) e[c[0]] = 'Enter an amount, like 25.00.';
+      if (c[2] === 'money' && v) v = parseFloat(v).toFixed(2);
+      vals[c[0]] = v;
+    });
+    F.err = e;
+    if (Object.keys(e).length) { F.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
+    F.status = 'sending'; F.msg = ''; render();
+    call('catSave', { tab: tab, row: row === 'new' ? '' : row, values: vals, match: row === 'new' ? null : matchOf(tab, row) }).then(function (out) {
+      A.cat = out.tabs; delete A.forms[fn]; location.hash = '#/catalogue/' + tab; toast(row === 'new' ? 'Added. It shows on the website within a minute or two.' : 'Saved. Changes show on the website within a minute or two.');
+    }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); focus('#a-alert'); });
+  }
+
   /* ---------------------------------------------------------------- actions */
   function act(fn, action, payload, okMsg, validate) {
     var F = form(fn);
@@ -276,6 +394,7 @@
     else if (n === 'quote') act('quote', 'quote', function (F) { return { quoteNo: F.v.quoteNo, total: F.v.total, validUntil: F.v.validUntil }; }, 'Quotation sent to the student.', withPdf(['quoteNo', 'total']));
     else if (n === 'invoice') act('invoice', 'invoice', function (F) { return { invoiceNo: F.v.invoiceNo, amountDue: F.v.amountDue, dueDate: F.v.dueDate }; }, 'Invoice sent to the student.', withPdf(['invoiceNo', 'amountDue']));
     else if (n === 'notes') act('notes', 'save', function (F) { return { pic: F.v.pic, adminNotes: F.v.adminNotes }; }, 'Saved.');
+    else if (n.indexOf('cat-') === 0) { var ct = e.target.getAttribute('data-cat').split(':'); saveCat(n, ct[0], ct[1]); }
     else if (n === 'bofup') {
       var B = form('bofup');
       if (!B.files.pdf) { B.err.pdf = 'Attach the PDF.'; B.msg = 'Check the highlighted fields.'; render(); return; }
@@ -311,6 +430,19 @@
       var done = function () { toast('Student\'s private link copied. Share it only with the student.'); };
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy the link:', link); }); else window.prompt('Copy the link:', link);
     }
+    else if (a === 'catreload') { A.cat = null; A.error = ''; loadCat(); }
+    else if (a === 'catshow') {
+      var row = b.getAttribute('data-row'), r = catRow('Products', row); b.disabled = true;
+      call('catSave', { tab: 'Products', row: row, values: { show: isShown(r) ? 'no' : 'yes' }, match: matchOf('Products', row) })
+        .then(function (out) { A.cat = out.tabs; toast(isShown(r) ? 'Hidden from the website.' : 'Shown on the website.'); }).catch(function (err) { b.disabled = false; window.alert(errText(err)); });
+    }
+    else if (a === 'catdel') {
+      var t = b.getAttribute('data-tab'), rw = b.getAttribute('data-row'), rr = catRow(t, rw);
+      if (!rr || !window.confirm('Delete "' + (rr.name_en || rr.collar_en || rr.type_en || rr.item_en || 'this row') + '" from the website? This can\'t be undone here (but the Sheet\'s Version history can restore it).')) return;
+      b.disabled = true;
+      call('catDelete', { tab: t, row: rw, match: matchOf(t, rw) }).then(function (out) { A.cat = out.tabs; if (location.hash !== '#/catalogue/' + t) location.hash = '#/catalogue/' + t; toast('Deleted.'); })
+        .catch(function (err) { b.disabled = false; window.alert(errText(err)); });
+    }
     else if (a === 'bofopen') {
       var w = null; try { w = window.open('', '_blank'); } catch (x) { w = null; }
       O.api('bof').then(function (out) { O.openFile(out, w); }).catch(function (err) { if (w) w.close(); window.alert(errText(err)); });
@@ -334,7 +466,20 @@
     if (bad) F.err.pdf = bad === 'size' ? 'This file is larger than ' + MAXMB + ' MB.' : 'Use a PDF file.'; else if (file) { F.files.pdf = file; delete F.err.pdf; }
     render();
   }
-  document.addEventListener('change', function (e) { var fn = e.target.getAttribute && e.target.getAttribute('data-afile'); if (fn) setPdf(fn, e.target.files[0]); });
+  document.addEventListener('change', function (e) {
+    var t = e.target, fn = t.getAttribute && t.getAttribute('data-afile'); if (fn) setPdf(fn, t.files[0]);
+    var yes = t.getAttribute && t.getAttribute('data-a-yes'); if (yes) { var q = yes.split(':'); form(q[0]).v[q[1]] = t.checked ? 'yes' : 'no'; }
+    var sel = t.tagName === 'SELECT' && t.getAttribute('data-f'); if (sel) { var s2 = sel.split(':'); form(s2[0]).v[s2[1]] = t.value; }
+    var im = t.getAttribute && t.getAttribute('data-acat-img');
+    if (im && t.files[0]) {
+      var p = im.split(':'), F = form(p[0]), file = t.files[0];
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { F.err[p[1]] = 'Use a JPG, PNG or WebP photo.'; render(); return; }
+      if (file.size > MAXMB * 1048576) { F.err[p[1]] = 'The photo must be ' + MAXMB + ' MB or smaller.'; render(); return; }
+      F.status = 'uploading'; delete F.err[p[1]]; render();
+      O.readFile(file).then(function (x) { return call('catImage', { file: x }); }).then(function (out) { F.v[p[1]] = out.id; F.status = 'idle'; render(); })
+        .catch(function (err) { F.status = 'idle'; F.err[p[1]] = errText(err); render(); });
+    }
+  });
   ['dragover', 'dragleave', 'drop'].forEach(function (type) {
     document.addEventListener(type, function (e) {
       var z = e.target.closest && e.target.closest('[data-adrop]'); if (!z) return;
@@ -342,15 +487,15 @@
       if (type === 'drop' && e.dataTransfer.files[0]) setPdf(z.getAttribute('data-adrop'), e.dataTransfer.files[0]);
     });
   });
-  window.addEventListener('hashchange', function () { A.menu = false; A.error = ''; var v = view(); if (v.v === 'list') { A.list = null; } render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', function () { A.menu = false; A.error = ''; Object.keys(A.forms).forEach(function (k) { if (k.indexOf('cat-') === 0 && A.forms[k].status !== 'sending') delete A.forms[k]; }); var v = view(); if (v.v === 'list') { A.list = null; } render(); window.scrollTo(0, 0); });
 
   var lastView = '';
   function render() {
     var root = document.getElementById('admin');
     if (!A.session) { root.innerHTML = pageLogin(); document.title = 'Admin sign in – MPP Inc'; return; }
     var v = view();
-    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : pageList();
-    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : 'Orders') + ' – MPP Inc Admin';
+    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : v.v === 'catalogue' ? pageCatalogue(v) : pageList();
+    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : v.v === 'catalogue' ? 'Catalogue' : 'Orders') + ' – MPP Inc Admin';
     var key = v.v + (v.ref || ''); if (key !== lastView) { lastView = key; var h = document.querySelector('.a-head h1'); if (h) { h.setAttribute('tabindex', '-1'); } }
   }
   render();
