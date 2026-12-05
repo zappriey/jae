@@ -576,7 +576,7 @@ function wLogo_() { return 'data:image/jpeg;base64,' + MPP_LOGO_B64; }
 function wPdfHtml_(w) {
   var e = esc_, BL = '#000000', BLUE = '#BFD7EE';
   var cell = 'border:1px solid ' + BL + ';padding:3px 6px;font-size:9.5px;';
-  function bar(t) { return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:8px"><tr><td bgcolor="' + BLUE + '" style="' + cell + 'font-weight:bold;font-size:10.5px;padding:4px 7px">' + t + '</td></tr></table>'; }
+  function bar(t) { return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:8px"><tr><td bgcolor="' + BLUE + '" style="' + cell + 'background-color:' + BLUE + ';font-weight:bold;font-size:10.5px;padding:4px 7px">' + t + '</td></tr></table>'; }
   function lines(rows) {
     return '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">' + rows.map(function (r) {
       return '<tr><td width="165" style="padding:2px 7px;font-size:9.5px">' + r[0] + '</td><td width="8" style="font-size:9.5px">:</td><td style="padding:2px 4px;font-size:9.5px;font-weight:bold;border-bottom:1px solid ' + BL + '">' + e(r[1]) + '</td></tr>';
@@ -596,7 +596,7 @@ function wPdfHtml_(w) {
     '<table width="100%" cellspacing="0" cellpadding="0"><tr><td width="52%" valign="top"><img src="' + wLogo_() + '" width="230"></td>' +
     '<td valign="top" style="font-weight:bold;font-size:10px;line-height:1.45">PEJABAT MAJLIS PERWAKILAN PELAJAR<br>BANGUNAN PUSAT PELAJAR<br>KAMPUS SULTAN AZLAN SHAH<br>UNIVERSITI PENDIDIKAN SULTAN IDRIS<br>35900 TANJONG MALIM, PERAK.<br><br>' +
     'NO. RUJUKAN &nbsp;: ' + e(w.ref) + '<br>TARIKH &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy') + '</td></tr></table>' +
-    '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:10px"><tr><td bgcolor="' + BLUE + '" align="center" style="border:1.5px solid ' + BL + ';padding:10px;font-weight:bold;font-size:12.5px">BORANG PERMOHONAN BANTUAN MPP4U</td></tr></table>' +
+    '<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:10px"><tr><td bgcolor="' + BLUE + '" align="center" style="background-color:' + BLUE + ';border:1.5px solid ' + BL + ';padding:10px;font-weight:bold;font-size:12.5px">BORANG PERMOHONAN BANTUAN MPP4U</td></tr></table>' +
     bar('1. MAKLUMAT PELAJAR') + lines([['Nama', String(w.name).toUpperCase()], ['No. Matrik', String(w.matric).toUpperCase()], ['Program / Semester', w.programme + ' / ' + w.semester],
       ['No. Telefon / E-mel', w.phone + ' / ' + w.email], ['Taraf Perkahwinan', L.marital[w.marital] || w.marital], ['Alamat', w.address],
       ['Rakan UPSI dihubungi', w.friendName + (w.friendMatric ? ' (' + String(w.friendMatric).toUpperCase() + ')' : '') + ' · ' + w.friendPhone]]) +
