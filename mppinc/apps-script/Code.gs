@@ -398,9 +398,10 @@ var ADMIN = {
       if (to === 'COMPLETED' && num_(o.balanceDue) > 0 && !b.force) fail_('The balance of RM ' + money_(o.balanceDue) + ' is still unpaid.');
       if (to === 'CANCELLED' && !note) fail_('Give the student a reason for cancelling.');
       update_(o, { status: to, closeReason: to === 'CANCELLED' ? note : o.closeReason });
-      var label = { PRODUCTION: 'In production', READY: 'Ready for collection', COMPLETED: 'Order completed', CANCELLED: 'Order cancelled by MPP Inc' }[to];
+      var label = { PRODUCTION: 'In production', READY: 'Ready for collection', COMPLETED: 'Collected by the student – order completed', CANCELLED: 'Order cancelled by MPP Inc' }[to];
       log_(o.ref, who, label, note, true);
-      if (to === 'READY') mailStudent_(o, 'ready');
+      if (to === 'READY') { mailStudent_(o, 'ready'); update_(o, { lastReminder: new Date() }); }
+      if (to === 'COMPLETED') mailStudent_(o, 'completed');
       if (to === 'CANCELLED') mailStudent_(o, 'cancelledByMpp');
       if (to === 'PRODUCTION') mailStudent_(o, 'production');
       return ADMIN.get(b);
@@ -410,6 +411,15 @@ var ADMIN = {
   save: function (b, who) {
     var o = mustFind_(b.ref);
     update_(o, { pic: str_(b.pic, 80), adminNotes: str_(b.adminNotes, 2000) });
+    return ADMIN.get(b);
+  },
+
+  resend: function (b, who) {
+    var o = mustFind_(b.ref);
+    var key = { NEW: 'submitted', APPROVED: 'approved', REJECTED: 'rejected', QUOTED: 'quoted', ACCEPTED: 'accepted', INVOICED: 'invoiced', CONFIRMED: 'confirmed',
+      PRODUCTION: 'production', READY: 'ready', COMPLETED: 'completed', DECLINED: 'cancelled', WITHDRAWN: 'cancelled', EXPIRED: 'expired', CANCELLED: 'cancelledByMpp' }[o.status];
+    if (!key) fail_('There is no email for this status.');
+    mailStudent_(o, key);
     return ADMIN.get(b);
   },
 
@@ -674,8 +684,7 @@ function wMailStudent_(w, key) {
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1E2B37;max-width:560px"><div style="border-top:4px solid #CC2323;background:#0E3A5C;color:#fff;padding:16px 20px;font-weight:bold">MPP4U · ' + esc_(w.ref) + '</div>' +
     '<div style="padding:20px;border:1px solid #E1EBF0;border-top:0"><p>' + esc_(hi) + '</p>' + lines.map(function (l) { return '<p>' + esc_(l) + '</p>'; }).join('') +
     '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#CC2323;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' + (ms ? 'Lihat permohonan saya' : 'View my application') + '</a></p><p style="color:#5A6B80;font-size:13px">MPP Inc, Universiti Pendidikan Sultan Idris</p></div></div>';
-  try { MailApp.sendEmail({ to: w.email, subject: T[0] + ' – ' + w.ref, body: hi + '\n\n' + lines.join('\n\n') + '\n\n' + link + '\n\nMPP Inc, UPSI', htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() }); }
-  catch (err) { console.error('Welfare email failed', err); }
+  sendLogged_(w.ref, { to: w.email, subject: T[0] + ' – ' + w.ref, body: hi + '\n\n' + lines.join('\n\n') + '\n\n' + link + '\n\nMPP Inc, UPSI', htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() || undefined });
 }
 
 PUBLIC.wInfo = function () { return { ok: true, info: wInfo_() }; };
@@ -818,6 +827,13 @@ function daily() {
       update_(o, { status: ST.EXPIRED, closeReason: 'Quotation not answered by ' + ymd_(o.quoteValidUntil) });
       log_(o.ref, 'System', 'Quotation expired – order closed', '', true);
       mailStudent_(o, 'expired');
+    } else if (o.status === ST.READY && !(num_(o.balanceDue) > 0)) {
+      var lastC = o.lastReminder ? new Date(o.lastReminder) : new Date(o.updated || o.created);
+      if ((Date.now() - lastC.getTime()) / 864e5 >= every - 0.05) {
+        mailStudent_(o, 'collectReminder');
+        update_(o, { lastReminder: new Date() });
+        log_(o.ref, 'System', 'Collection reminder sent', '', false);
+      }
     } else if ([ST.CONFIRMED, ST.PRODUCTION, ST.READY].indexOf(o.status) >= 0 && num_(o.balanceDue) > 0) {
       var last = o.lastReminder ? new Date(o.lastReminder) : new Date(o.updated || o.created);
       if ((Date.now() - last.getTime()) / 864e5 >= every - 0.05 && !payments_(o.ref).some(function (p) { return p.status === 'Pending'; })) {
@@ -845,8 +861,10 @@ var MAIL = {
     payRejected: ['Please upload your receipt again', 'We could not verify your last payment receipt.', 'Note from the PIC: {note}', 'Please upload a clear receipt on your order page.'],
     confirmed: ['Payment verified – collect your Product Order Confirmation', 'Your payment has been verified and your order is approved for production.', 'Please collect your Product Order Confirmation at: {collect}', '{balanceText}'],
     production: ['Your order is in production', 'Good news: your order {ref} is now in production.', '{balanceText}'],
-    ready: ['Your order is ready for collection', 'Your order {ref} is ready. Please collect it at: {collect}', '{balanceText}'],
+    ready: ['Your order is ready for collection', 'Your order {ref} is ready. Please collect it at: {collect}', 'Bring your reference number and matric card.', '{balanceText}'],
     balancePaid: ['Balance received – thank you', 'We verified your balance payment. Your order {ref} is now fully paid.'],
+    completed: ['Order collected – thank you', 'Your order {ref} has been collected and is now complete. Thank you for ordering with MPP Inc.'],
+    collectReminder: ['Reminder: your order is ready for collection', 'Your order {ref} is ready and waiting for you. Please collect it at: {collect}', 'Bring your reference number and matric card.'],
     reminder: ['Reminder: balance of RM {balanceDue} pending', 'This is a reminder that the balance of RM {balanceDue} for order {ref} is still unpaid.', 'Please pay before you collect your order, then upload the receipt on your order page.'],
     balanceText: 'Balance pending: RM {balanceDue}. Please pay it before you collect your order.', full: 'Full payment', deposit: '50% deposit', due: ', by {date}'
   },
@@ -864,8 +882,10 @@ var MAIL = {
     payRejected: ['Sila muat naik resit sekali lagi', 'Kami tidak dapat mengesahkan resit pembayaran terakhir anda.', 'Catatan PIC: {note}', 'Sila muat naik resit yang jelas di halaman tempahan anda.'],
     confirmed: ['Bayaran disahkan – ambil Borang Pengesahan Produk Tempahan', 'Bayaran anda telah disahkan dan tempahan anda diluluskan untuk penghasilan.', 'Sila ambil Borang Pengesahan Produk Tempahan di: {collect}', '{balanceText}'],
     production: ['Tempahan anda dalam penghasilan', 'Berita baik: tempahan {ref} anda kini dalam penghasilan.', '{balanceText}'],
-    ready: ['Tempahan anda sedia untuk diambil', 'Tempahan {ref} anda telah siap. Sila ambil di: {collect}', '{balanceText}'],
+    ready: ['Tempahan anda sedia untuk diambil', 'Tempahan {ref} anda telah siap. Sila ambil di: {collect}', 'Bawa nombor rujukan dan kad matrik anda.', '{balanceText}'],
     balancePaid: ['Baki diterima – terima kasih', 'Kami telah mengesahkan bayaran baki anda. Tempahan {ref} kini telah dibayar sepenuhnya.'],
+    completed: ['Tempahan telah diambil – terima kasih', 'Tempahan {ref} anda telah diambil dan kini selesai. Terima kasih kerana menempah dengan MPP Inc.'],
+    collectReminder: ['Peringatan: tempahan anda sedia untuk diambil', 'Tempahan {ref} anda telah siap dan menunggu anda. Sila ambil di: {collect}', 'Bawa nombor rujukan dan kad matrik anda.'],
     reminder: ['Peringatan: baki RM {balanceDue} belum dibayar', 'Ini peringatan bahawa baki RM {balanceDue} bagi tempahan {ref} masih belum dibayar.', 'Sila bayar sebelum mengambil tempahan, kemudian muat naik resit di halaman tempahan anda.'],
     balanceText: 'Baki belum dibayar: RM {balanceDue}. Sila jelaskan sebelum mengambil tempahan anda.', full: 'Bayaran penuh', deposit: 'Deposit 50%', due: ', sebelum {date}'
   }
@@ -885,14 +905,35 @@ function mailStudent_(o, key, extra) {
   function fill(x) { return String(x).replace(/\{(\w+)\}/g, function (_, k) { return vars[k] == null ? '' : vars[k]; }); }
   var lines = t.slice(1).map(fill).filter(function (x) { return x.trim(); });
   var link = trackLink_(o);
-  var text = fill(m.hi) + '\n\n' + lines.join('\n\n') + '\n\n' + fill(m.link).replace('{link}', link) + '\n\n' + m.sign;
+  var text = fill(m.hi) + '\n\n' + lines.join('\n\n') + '\n\n' + m.link.replace(/\{(\w+)\}/g, function (_, k) { return k === 'link' ? link : vars[k] == null ? '' : vars[k]; }) + '\n\n' + m.sign;
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1E2B37;max-width:560px">' +
     '<div style="border-top:4px solid #CC2323;background:#0E3A5C;color:#fff;padding:16px 20px;font-weight:bold">MPP Inc · ' + esc_(fill(m.ref)) + '</div>' +
     '<div style="padding:20px;border:1px solid #E1EBF0;border-top:0"><p>' + esc_(fill(m.hi)) + '</p>' + lines.map(function (l) { return '<p>' + esc_(l) + '</p>'; }).join('') +
     '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#CC2323;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' + (o.lang === 'ms' ? 'Buka halaman tempahan' : 'Open my order page') + '</a></p>' +
     '<p style="color:#5A6B80;font-size:13px">' + esc_(m.sign) + '</p></div></div>';
-  try { MailApp.sendEmail({ to: o.email, subject: fill(t[0]) + ' – ' + o.ref, body: text, htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() }); }
-  catch (err) { console.error('Student email failed', err); }
+  var subject = fill(t[0]) + ' – ' + o.ref;
+  sendLogged_(o.ref, { to: o.email, subject: subject, body: text, htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() || undefined });
+}
+
+/* Sends an email and records the result on the order (admins only), so a failed email is visible in the admin page. */
+function sendLogged_(ref, msg) {
+  if (!msg.replyTo) delete msg.replyTo;
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('daily email limit reached');
+    MailApp.sendEmail(msg);
+    log_(ref, 'System', 'Email sent to student', msg.subject + ' → ' + msg.to, false);
+    return true;
+  } catch (err) {
+    console.error('Student email failed', err);
+    log_(ref, 'System', 'Email to student FAILED', msg.subject + ' → ' + msg.to + ' · ' + (err && err.message || err), false);
+    return false;
+  }
+}
+/* Run this from the Apps Script editor to check that emails can be sent: it emails NOTIFY_EMAILS a sample student email. */
+function testEmail() {
+  var to = firstPic_();
+  MailApp.sendEmail({ to: to, subject: 'MPP Inc – test email', body: 'If you can read this, the order system can send emails. Remaining today: ' + MailApp.getRemainingDailyQuota(), name: 'MPP Inc UPSI' });
+  Logger.log('Test email sent to ' + to + '. Check the inbox and the Spam folder.');
 }
 
 function mailPic_(o, subject, lines) {

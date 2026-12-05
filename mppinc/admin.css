@@ -78,3 +78,5 @@ body { background: var(--bg); }
   .otable .go { grid-column: 1 / -1; text-align: left; } .otable .go .btn { width: 100%; }
   .stat3.six { grid-template-columns: 1fr 1fr; } .w-pair { grid-template-columns: 1fr; }
 }
+
+.act-fail strong { color: #A01D1D; } .act-fail .adot { background: #CC2323; }

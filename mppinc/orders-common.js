@@ -64,7 +64,7 @@
     CONFIRMED: { step: 5, kind: 'ok', en: 'Payment verified', ms: 'Bayaran disahkan' },
     PRODUCTION: { step: 6, kind: 'ok', en: 'In production', ms: 'Dalam penghasilan' },
     READY: { step: 7, kind: 'ok', en: 'Ready for collection', ms: 'Sedia untuk diambil' },
-    COMPLETED: { step: 8, kind: 'ok', en: 'Completed', ms: 'Selesai' },
+    COMPLETED: { step: 8, kind: 'ok', en: 'Collected – completed', ms: 'Telah diambil – selesai' },
     REJECTED: { step: -1, kind: 'grey', en: 'Not approved', ms: 'Tidak diluluskan' },
     DECLINED: { step: -1, kind: 'grey', en: 'Declined – cancelled', ms: 'Ditolak – dibatalkan' },
     WITHDRAWN: { step: -1, kind: 'grey', en: 'Withdrawn', ms: 'Ditarik balik' },

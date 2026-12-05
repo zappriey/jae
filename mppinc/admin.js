@@ -91,7 +91,7 @@
   function nextAction(o) {
     if (o.paymentPending) return ['Verify payment', 'pay'];
     return { NEW: ['Review', 'new'], APPROVED: ['Send quotation', 'action'], ACCEPTED: ['Upload invoice', 'action'], QUOTED: o.expired ? ['Expired – closes tonight', 'grey'] : ['Waiting for student', ''],
-      INVOICED: ['Waiting for payment', ''], CONFIRMED: ['Start production', 'ok'], PRODUCTION: ['Mark ready', 'ok'], READY: [balancePending(o) ? 'Balance unpaid' : 'Mark completed', balancePending(o) ? 'nego' : 'ok'] }[o.status] || ['View', ''];
+      INVOICED: ['Waiting for payment', ''], CONFIRMED: ['Start production', 'ok'], PRODUCTION: ['Mark ready', 'ok'], READY: [balancePending(o) ? 'Balance unpaid' : 'Mark as collected', balancePending(o) ? 'nego' : 'ok'] }[o.status] || ['View', ''];
   }
   function needsAction(o) { var k = nextAction(o)[1]; return k === 'new' || k === 'action' || k === 'pay'; }
   function loadList() {
@@ -205,7 +205,7 @@
       '<button type="button" class="btn btn-line btn-sm" data-a="remind">Send a reminder now</button></div>' : '';
     if (st === 'CONFIRMED') return blk('Payment verified', '<p class="muted">The student has been told to collect the Product Order Confirmation.</p>' + balHtml + fAlert('status') + '<div class="btnrow">' + sbtn('status', 'Mark in production', 'btn-navy', 'production') + sbtn('status', 'Mark ready for collection', 'btn-line', 'ready') + '</div>', 'next');
     if (st === 'PRODUCTION') return blk('In production', balHtml + fAlert('status') + '<div class="btnrow">' + sbtn('status', 'Mark ready for collection', 'btn-navy', 'ready') + '</div><p class="muted">The student gets an email when you mark it ready.</p>', 'next');
-    if (st === 'READY') return blk('Ready for collection', balHtml + fAlert('status') + '<div class="btnrow">' + (bal ? '<button type="button" class="btn btn-navy" disabled>Mark completed</button><span class="muted">Available once the balance is verified.</span>' : sbtn('status', 'Mark completed', 'btn-navy', 'complete')) + '</div>', 'next');
+    if (st === 'READY') return blk('Ready for collection', balHtml + fAlert('status') + '<div class="btnrow">' + (bal ? '<button type="button" class="btn btn-navy" disabled>Mark as collected</button><span class="muted">Available once the balance is verified.</span>' : sbtn('status', 'Mark as collected', 'btn-navy', 'complete')) + '</div><p class="muted">The student was emailed that it\'s ready, and gets a reminder every ' + esc((A.settings && A.settings.reminderDays) || '3') + ' days until you mark it collected.</p>', 'next');
     if (st === 'COMPLETED') return blk('Completed', '<p class="muted">This order is complete and fully paid.</p>');
     return blk('Closed – ' + esc(O.statusLabel(st, 'en')), o.closeReason ? '<p class="muted"><strong>Reason:</strong> ' + esc(o.closeReason) + '</p>' : '');
   }
@@ -228,9 +228,9 @@
       (o.designFiles || []).map(function (f) { return '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(f.name) + '</strong><small>Design file</small></span>' + fileBtn(f.id) + '</div>'; }).join('') +
       (o.reviewedBy ? '<p class="muted">' + (o.status === 'REJECTED' ? 'Not approved' : 'Approved') + ' by ' + esc(o.reviewedBy) + (o.reviewNote ? ' – ' + esc(o.reviewNote) : '') + '</p>' : '');
     var nf = form('notes'); if (nf.v.ref !== o.ref) { nf.v = { ref: o.ref, pic: o.pic || '', adminNotes: o.adminNotes || '' }; }
-    var acts = (D.activity || []).map(function (a) { return '<li><span class="adot"></span><span class="at"><strong>' + esc(a.action) + '</strong><small>' + esc(a.who) + (a.detail ? ' · ' + esc(a.detail) : '') + (String(a.public) === 'true' ? '' : ' · admins only') + '</small></span><span class="aw">' + esc(d(a.time)) + '</span></li>'; }).join('');
+    var acts = (D.activity || []).map(function (a) { return '<li' + (/FAILED/.test(a.action) ? ' class="act-fail"' : '') + '><span class="adot"></span><span class="at"><strong>' + esc(a.action) + '</strong><small>' + esc(a.who) + (a.detail ? ' · ' + esc(a.detail) : '') + (String(a.public) === 'true' ? '' : ' · admins only') + '</small></span><span class="aw">' + esc(d(a.time)) + '</span></li>'; }).join('');
     var body = topbar('<a href="#/">Orders</a> / ' + esc(o.ref), esc(o.ref) + ' ' + O.chip(O.statusLabel(o.status, 'en'), st.kind),
-      '<button type="button" class="btn btn-line btn-sm" data-a="copylink">' + ic(I.link, 16) + 'Copy student\'s link</button><button type="button" class="btn btn-line btn-sm" data-a="reload">Refresh</button>') +
+      '<button type="button" class="btn btn-line btn-sm" data-a="resend" title="Send the student the email for the current status again">' + ic(I.bell, 16) + 'Resend email</button><button type="button" class="btn btn-line btn-sm" data-a="copylink">' + ic(I.link, 16) + 'Copy student\'s link</button><button type="button" class="btn btn-line btn-sm" data-a="reload">Refresh</button>') +
       (st.step >= 0 ? '<div class="card a-blk">' + O.tracker(o.status, 'en') + '</div>' : '') +
       '<div class="track-grid"><div class="stack" style="gap:20px">' + nextStep(o, pays) + pcard + (docs ? blk('Quotation and invoice', docs) : '') + blk('Request and design', request) + '</div>' +
       '<aside class="stack" style="gap:20px">' + blk('Student', kv('Name', esc(o.name)) + kv('Matric / staff no.', esc(o.matric)) + kv('Organisation', esc(o.org) + (o.position ? ' · ' + esc(o.position) : '')) +
@@ -511,8 +511,9 @@
     else if (a === 'approve') act('review', 'review', function (F) { return { decision: 'approve', note: F.v.note || '' }; }, 'Approved. The student has been emailed.');
     else if (a === 'reject') act('review', 'review', function (F) { return { decision: 'reject', note: F.v.note }; }, 'Marked as not approved. The student has been emailed.', req(['note']));
     else if (a === 'verify' || a === 'rejectpay') act(fn, 'payment', function (F) { return { paymentId: fn.slice(4), decision: a === 'verify' ? 'verify' : 'reject', note: F.v.note || '' }; }, a === 'verify' ? 'Payment verified. The student has been emailed.' : 'The student has been asked for a new receipt.', a === 'rejectpay' ? req(['note']) : null);
-    else if (a === 'production' || a === 'ready' || a === 'complete') act('status', 'status', function () { return { status: { production: 'PRODUCTION', ready: 'READY', complete: 'COMPLETED' }[a] }; }, { production: 'Marked in production.', ready: 'Marked ready. The student has been emailed.', complete: 'Order completed.' }[a]);
+    else if (a === 'production' || a === 'ready' || a === 'complete') act('status', 'status', function () { return { status: { production: 'PRODUCTION', ready: 'READY', complete: 'COMPLETED' }[a] }; }, { production: 'Marked in production.', ready: 'Marked ready. The student has been emailed.', complete: 'Marked as collected. The student has been emailed a thank-you.' }[a]);
     else if (a === 'cancel') act('cancel', 'status', function (F) { return { status: 'CANCELLED', note: F.v.note }; }, 'Order cancelled. The student has been emailed.', req(['note']));
+    else if (a === 'resend') { b.disabled = true; call('resend', { ref: A.detail.order.ref }).then(function (out) { A.detail = out; var last = (out.activity || [])[0]; toast(last && /FAILED/.test(last.action) ? 'The email could not be sent – see Activity for the reason.' : 'Email sent to the student again.'); }).catch(function (err) { b.disabled = false; window.alert(errText(err)); }); }
     else if (a === 'remind') { b.disabled = true; call('remind', { ref: A.detail.order.ref }).then(function (out) { A.detail = out; toast('Reminder sent.'); }).catch(function (err) { b.disabled = false; window.alert(errText(err)); }); }
     else if (a === 'copylink') {
       var link = A.detail && A.detail.trackLink;

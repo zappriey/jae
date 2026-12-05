@@ -55,7 +55,7 @@
       payPending: 'Payment submitted – being checked', payPendingSub: "The PIC is checking your payment. We'll email you once it's verified.",
       payRejected: 'Your last receipt could not be verified', payRejectedSub: 'Note from the PIC: {note}. Please upload a clear receipt again.',
       verified: 'Payment verified', depVerified: 'Deposit verified', collectTitle: 'Your production is approved. Please collect your Product Order Confirmation from the MPP Inc office.',
-      inProd: 'Your order is in production', readyTitle: 'Your order is ready for collection', completedTitle: 'Order completed – thank you!', openMaps: 'Open in Maps',
+      inProd: 'Your order is in production', readyTitle: 'Your order is ready – please collect it', completedTitle: 'Order collected – thank you!', openMaps: 'Open in Maps', prodBody: 'Your order is being produced. If you haven\'t yet, collect your Product Order Confirmation from the MPP Inc office.', readyBody: 'Your order is ready. Please collect it from the MPP Inc office. Bring your reference number and matric card.', completedBody: 'You collected your order and it is now complete. Thank you for ordering with MPP Inc.', readyRemind: 'We\'ll send you an email reminder until it\'s collected.',
       balPending: 'Balance pending: RM {amt}', balPendingSub: "You paid the 50% deposit. Pay the balance before you collect your order. We'll also remind you by email.", payBalance: 'Pay balance now', hide: 'Hide',
       documents: 'Documents', yourRequest: 'Your request', designAttached: '{n} design file(s) attached', invoiceAfter: 'Your invoice appears here after you accept the quotation.',
       payments: 'Payments', pDeposit: '50% deposit', pFull: 'Full payment', pBalance: 'Balance', psPending: 'Being checked', psVerified: 'Verified', psRejected: 'Not verified',
@@ -112,7 +112,7 @@
       payPending: 'Bayaran dihantar – sedang disemak', payPendingSub: 'PIC sedang menyemak bayaran anda. Kami akan menghantar emel setelah disahkan.',
       payRejected: 'Resit terakhir anda tidak dapat disahkan', payRejectedSub: 'Catatan PIC: {note}. Sila muat naik resit yang jelas sekali lagi.',
       verified: 'Bayaran disahkan', depVerified: 'Deposit disahkan', collectTitle: 'Penghasilan anda telah diluluskan. Sila ambil Borang Pengesahan Produk Tempahan di pejabat MPP Inc.',
-      inProd: 'Tempahan anda dalam penghasilan', readyTitle: 'Tempahan anda sedia untuk diambil', completedTitle: 'Tempahan selesai – terima kasih!', openMaps: 'Buka dalam Maps',
+      inProd: 'Tempahan anda dalam penghasilan', readyTitle: 'Tempahan anda telah siap – sila ambil', completedTitle: 'Tempahan telah diambil – terima kasih!', openMaps: 'Buka dalam Maps', prodBody: 'Tempahan anda sedang dihasilkan. Jika belum, sila ambil Borang Pengesahan Produk Tempahan di pejabat MPP Inc.', readyBody: 'Tempahan anda telah siap. Sila ambil di pejabat MPP Inc. Bawa nombor rujukan dan kad matrik anda.', completedBody: 'Anda telah mengambil tempahan dan ia kini selesai. Terima kasih kerana menempah dengan MPP Inc.', readyRemind: 'Kami akan menghantar peringatan melalui emel sehingga tempahan diambil.',
       balPending: 'Baki belum dibayar: RM {amt}', balPendingSub: 'Anda telah membayar deposit 50%. Jelaskan baki sebelum mengambil tempahan. Kami juga akan mengingatkan anda melalui emel.', payBalance: 'Bayar baki sekarang', hide: 'Sembunyi',
       documents: 'Dokumen', yourRequest: 'Permohonan anda', designAttached: '{n} fail reka bentuk dilampirkan', invoiceAfter: 'Invois anda akan dipaparkan di sini selepas anda menerima sebut harga.',
       payments: 'Bayaran', pDeposit: 'Deposit 50%', pFull: 'Bayaran penuh', pBalance: 'Baki', psPending: 'Sedang disemak', psVerified: 'Disahkan', psRejected: 'Tidak disahkan',
@@ -340,7 +340,7 @@
 
     function collectBox(o, s, title) {
       return '<section class="notice-ok"><div class="row">' + '<span class="okdot">' + ic('M20 6L9 17l-5-5', 20, '#fff') + '</span><h2>' + esc(title) + '</h2></div>' +
-        '<p>' + esc(L('collectTitle')) + '</p><div class="where">' + ic('M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 20, '#CC2323') +
+        '<p>' + esc(L(o.status === 'READY' ? 'readyBody' : o.status === 'PRODUCTION' ? 'prodBody' : 'collectTitle')) + '</p><div class="where">' + ic('M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 20, '#CC2323') +
         '<span><strong>' + esc(s.collectPoint || '') + '</strong>' + (s.collectHours ? '<br><small>' + esc(s.collectHours) + '</small>' : '') + '</span></div>' +
         (s.mapsLink ? '<a class="btn btn-navy btn-sm" href="' + esc(s.mapsLink) + '" target="_blank" rel="noopener">' + esc(L('openMaps')) + '</a>' : '') + '</section>';
     }
@@ -389,7 +389,8 @@
           (pending ? '<div class="notice-wait">' + ic(I.clock, 22, '#0E3A5C') + '<span><strong>' + esc(L('payPending')) + '</strong><br>' + esc(L('payPendingSub')) + '</span></div>' :
             rejNote + (TR.showBal ? '<div class="card" style="padding:18px">' + payForm(o, bal) + '</div><button type="button" class="btn btn-line btn-sm" data-oact="hidebal" style="align-self:flex-start">' + esc(L('hide')) + '</button>' :
               '<button type="button" class="btn btn-red" data-oact="paybal">' + esc(L('payBalance')) + '</button>' + (o.invoice ? docBtn('invoice', L('viewPdf') + ' – ' + L('invoice')) : ''))) + '</section>' : '';
-        return balBox + (st === 'COMPLETED' ? box(title, '') : collectBox(o, s, title));
+        return balBox + (st === 'COMPLETED' ? '<section class="notice-ok"><div class="row"><span class="okdot">' + ic('M20 6L9 17l-5-5', 20, '#fff') + '</span><h2>' + esc(title) + '</h2></div><p>' + esc(L('completedBody')) + '</p></section>'
+          : collectBox(o, s, title) + (st === 'READY' ? '<p class="muted" style="margin:-8px 0 0">' + esc(L('readyRemind')) + '</p>' : ''));
       }
       return '';
     }
