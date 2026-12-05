@@ -72,6 +72,29 @@ Use a Google account that MPP Inc owns (not a personal account), so it can be ha
 - **Personal data:** the Sheet and folder hold names, phone numbers and payment records. Keep them shared with PICs only and agree how long to keep them (for example, delete orders older than two sessions).
 - **Handover:** transfer ownership of the Sheet, the folder and the script to the next committee, set a new admin password, and update `NOTIFY_EMAILS`.
 
+## Admin accounts and roles
+
+Each admin signs in with their own email and password.
+
+**First time only:**
+1. Sign in with your name and the shared admin password.
+2. Go to **Settings → Admins & Access** and add yourself as **Super Admin**.
+3. Copy the temporary password shown, sign out, then sign in with your email and that password.
+4. Choose your own password. The shared password stops working once the first account exists.
+
+**Roles**
+- **Super Admin** – everything, including Order settings, the Business Order Form and Admins & Access.
+- **Editor** – handles orders and edits the Catalogue, Pages & Text and Organisation Chart.
+- **Viewer** – can look but not change anything.
+- **MPP4U access** – a separate tick for Editors and Viewers, because MPP4U applications contain IC numbers and family income. An Editor with the tick can also decide applications.
+
+Super Admins can reset a password (a new temporary password is emailed) and disable or enable accounts. At least one Super Admin must stay active. Accounts are stored in the **Admins** tab of the private Sheet – passwords are stored only as salted hashes.
+
+## Pages & Text and Organisation Chart
+
+- **Pages & Text** edits the **Text** tab of the website content Sheet: English and Malay side by side, grouped by page.
+- **Organisation Chart** edits the **Committee** tab: add, edit, hide, delete and reorder people, with photo upload.
+
 ## MPP4U (welfare)
 
 - Students apply on the website's **MPP4U** page. Each application is saved in the private Sheet's **Welfare** tab, with its supporting documents and a PDF (MPP Inc letterhead format, in Malay) in its own Drive sub-folder. The PICs get an email with the PDF attached.

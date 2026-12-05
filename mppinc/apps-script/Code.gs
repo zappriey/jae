@@ -60,6 +60,7 @@ var COLS = {
   Payments: ['id', 'ref', 'created', 'kind', 'amount', 'paidDate', 'fileId', 'fileName', 'status', 'checkedBy', 'checkedAt', 'note'],
   Activity: ['time', 'ref', 'who', 'action', 'detail', 'public'],
   Settings: ['key', 'value', 'about'],
+  Admins: ['email', 'name', 'role', 'mpp4u', 'status', 'salt', 'hash', 'created', 'lastLogin'],
   Welfare: ['ref', 'token', 'created', 'updated', 'status', 'lang', 'name', 'matric', 'programme', 'semester', 'phone', 'email', 'marital', 'address',
     'friendName', 'friendMatric', 'friendPhone', 'income', 'family', 'dependCost', 'expenses', 'parents', 'amount', 'purpose', 'docs', 'pdfFileId', 'folderId',
     'approvedAmount', 'decisionNote', 'decidedBy', 'decidedAt']
@@ -127,9 +128,12 @@ function doPost(e) {
     ensureHeaders_();
     if (PUBLIC[a]) return json_(PUBLIC[a](body));
     if (ADMIN[a]) {
-      var who = session_(body.session);
-      if (!who) return json_({ ok: false, error: 'Your admin session has ended. Sign in again.', signin: true });
-      return json_(ADMIN[a](body, who));
+      var s = session_(body.session);
+      if (!s) return json_({ ok: false, error: 'Your admin session has ended. Sign in again.', signin: true });
+      var need = NEED[a] || 'super';
+      if (!can_(s, need)) return json_({ ok: false, error: s.must ? 'Choose a new password first.' : 'Your admin role can\'t do this. Ask a Super Admin.', forbidden: true });
+      CURRENT = s;
+      return json_(ADMIN[a](body, s.name));
     }
     return json_({ ok: false, error: 'Unknown action.' });
   } catch (err) {
@@ -511,20 +515,196 @@ var ADMIN = {
 };
 
 /* the login action is public, but checked carefully */
-PUBLIC.login = function (b) {
-  var hashStored = PropertiesService.getScriptProperties().getProperty('ADMIN_HASH');
-  if (!hashStored) fail_('The admin password hasn\'t been set yet. Run setAdminPassword in Apps Script.');
-  if (count_('login_fail') >= 10) fail_('Too many wrong passwords. Try again in an hour.');
-  var name = str_(b.name, 60);
-  if (!name) fail_('Enter your name.');
-  if (hash_(String(b.password || '')) !== hashStored) {
-    bump_('login_fail');
-    fail_('Wrong password.');
+/* ======================================================================= admin accounts and permissions */
+/* Each admin signs in with their own email and password (Admins tab). Until the first account exists,
+   the old shared password (setAdminPassword) still works so a Super Admin can set things up. */
+var ROLES = { super: 'Super Admin', editor: 'Editor', viewer: 'Viewer' };
+var NEED = {
+  me: 'any', logout: 'any', changePassword: 'any',
+  dash: 'view', list: 'view', get: 'view', file: 'view', catGet: 'view', settingsGet: 'view',
+  review: 'edit', quote: 'edit', invoice: 'edit', payment: 'edit', status: 'edit', save: 'edit', remind: 'edit', resend: 'edit',
+  catSave: 'edit', catDelete: 'edit', catImage: 'edit', textSave: 'edit',
+  wList: 'mpp4u', wGet: 'mpp4u', wFile: 'mpp4u', wDecide: 'mpp4uEdit', wPdfRebuild: 'mpp4uEdit', wInfoSave: 'mpp4uEdit',
+  settingsSave: 'super', bofUpload: 'super', adminsList: 'super', adminSave: 'super', adminReset: 'super', adminToggle: 'super'
+};
+var CURRENT = null; // the signed-in admin for this request
+function can_(s, need) {
+  if (!s) return false;
+  if (s.must && need !== 'any') return false;
+  var r = s.role;
+  switch (need) {
+    case 'any': case 'view': return true;
+    case 'edit': return r === 'super' || r === 'editor';
+    case 'mpp4u': return r === 'super' || !!s.mpp4u;
+    case 'mpp4uEdit': return r === 'super' || (r === 'editor' && !!s.mpp4u);
+    case 'super': return r === 'super';
   }
+  return false;
+}
+function perms_(s) { return { edit: can_(s, 'edit'), mpp4u: can_(s, 'mpp4u'), mpp4uEdit: can_(s, 'mpp4uEdit'), super: can_(s, 'super') }; }
+function pwHash_(salt, pw) {
+  var h = String(pw);
+  for (var i = 0; i < 300; i++) h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + h, Utilities.Charset.UTF_8));
+  return h;
+}
+function tempPassword_() {
+  var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', out = '';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Date.now());
+  for (var i = 0; i < 12; i++) out += abc.charAt((bytes[i] + 256) % abc.length);
+  return out;
+}
+function admins_() { return rows_('Admins').filter(function (a) { return a.email; }); }
+function adminByEmail_(email) { email = String(email || '').trim().toLowerCase(); return admins_().filter(function (a) { return String(a.email).toLowerCase() === email; })[0] || null; }
+function superCount_(except) { return admins_().filter(function (a) { return a.role === 'super' && a.status !== 'disabled' && String(a.email).toLowerCase() !== String(except || '').toLowerCase(); }).length; }
+function startSession_(s) {
   var tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('sess_' + tok, name, Math.min(6, CONFIG.ADMIN_SESSION_HOURS) * 3600);
-  log_('', name, 'Admin signed in', '', false);
-  return { ok: true, session: tok, name: name };
+  CacheService.getScriptCache().put('sess_' + tok, JSON.stringify(s), Math.min(6, CONFIG.ADMIN_SESSION_HOURS) * 3600);
+  return tok;
+}
+function session_(tok) {
+  if (!tok) return null;
+  var raw = CacheService.getScriptCache().get('sess_' + tok);
+  if (!raw) return null;
+  var s; try { s = JSON.parse(raw); } catch (e) { s = { name: raw, role: 'super', mpp4u: true, legacy: true }; }
+  if (s.email) { // account may have been disabled or changed since sign-in
+    var a = adminByEmail_(s.email);
+    if (!a || a.status === 'disabled') { CacheService.getScriptCache().remove('sess_' + tok); return null; }
+    s.role = a.role; s.mpp4u = String(a.mpp4u) === 'yes' || a.mpp4u === true; s.name = a.name; s.must = a.status === 'must_change';
+  } else if (admins_().length) { CacheService.getScriptCache().remove('sess_' + tok); return null; } // shared-password sessions end once accounts exist
+  s.tok = tok;
+  return s;
+}
+function sessionOut_(s) { return { name: s.name, email: s.email || '', role: s.role, roleLabel: ROLES[s.role] || s.role, mpp4u: !!s.mpp4u, must: !!s.must, bootstrap: !s.email, perms: perms_(s) }; }
+function mailTemp_(a, temp, who, isNew) {
+  var link = CONFIG.SITE_URL.replace(/\/?$/, '/') + 'admin.html';
+  var body = 'Hi ' + a.name + ',\n\n' + (isNew ? who + ' added you as an admin (' + (ROLES[a.role] || a.role) + ') of the MPP Inc website.' : who + ' reset your admin password.') +
+    '\n\nSign in: ' + link + '\nEmail: ' + a.email + '\nTemporary password: ' + temp + '\n\nYou will be asked to choose your own password the first time you sign in.\n\nMPP Inc';
+  try { MailApp.sendEmail({ to: a.email, subject: isNew ? 'Your MPP Inc admin account' : 'Your MPP Inc admin password was reset', body: body, name: 'MPP Inc UPSI' }); return true; }
+  catch (err) { console.error('Admin email failed', err); return false; }
+}
+
+PUBLIC.login = function (b) {
+  var email = str_(b.email || '', 120).toLowerCase(), pw = String(b.password || '');
+  if (count_('login_fail') >= 20 || (email && count_('login_fail_' + email) >= 6)) fail_('Too many wrong passwords. Try again in an hour.');
+  var list = admins_();
+  if (!list.length) { // first-time setup with the shared password
+    var hashStored = PropertiesService.getScriptProperties().getProperty('ADMIN_HASH');
+    if (!hashStored) fail_('No admin accounts yet. Run setAdminPassword in Apps Script first.');
+    var name = str_(b.name || email, 60);
+    if (!name) fail_('Enter your name or email.');
+    if (hash_(pw) !== hashStored) { bump_('login_fail'); fail_('Wrong email or password.'); }
+    var s0 = { name: name, role: 'super', mpp4u: true };
+    log_('', name, 'Admin signed in (shared password)', '', false);
+    return { ok: true, session: startSession_(s0), me: sessionOut_(s0) };
+  }
+  var a = adminByEmail_(email);
+  if (!a || !a.hash || pwHash_(a.salt, pw) !== a.hash) { bump_('login_fail'); if (email) bump_('login_fail_' + email); fail_('Wrong email or password.'); }
+  if (a.status === 'disabled') fail_('This admin account is disabled. Ask a Super Admin.');
+  setRow_('Admins', a, { lastLogin: new Date() });
+  var s = { email: a.email, name: a.name, role: a.role, mpp4u: String(a.mpp4u) === 'yes', must: a.status === 'must_change' };
+  log_('', a.name, 'Admin signed in', '', false);
+  return { ok: true, session: startSession_(s), me: sessionOut_(s) };
+};
+
+ADMIN.me = function () { return { ok: true, me: sessionOut_(CURRENT), accounts: admins_().length }; };
+ADMIN.changePassword = function (b) {
+  if (!CURRENT.email) fail_('You signed in with the shared password. Add yourself under Settings → Admins & Access, then sign in with your email.');
+  var a = adminByEmail_(CURRENT.email), next = String(b.next || '');
+  if (!a || pwHash_(a.salt, String(b.current || '')) !== a.hash) fail_('Your current password is wrong.');
+  if (next.length < 10) fail_('Use at least 10 characters.');
+  if (next === String(b.current || '')) fail_('Choose a different password.');
+  var salt = Utilities.getUuid();
+  setRow_('Admins', a, { salt: salt, hash: pwHash_(salt, next), status: 'active' });
+  log_('', a.name, 'Changed own password', '', false);
+  CURRENT.must = false;
+  CacheService.getScriptCache().put('sess_' + CURRENT.tok, JSON.stringify({ email: a.email, name: a.name, role: a.role, mpp4u: String(a.mpp4u) === 'yes', must: false }), Math.min(6, CONFIG.ADMIN_SESSION_HOURS) * 3600);
+  return { ok: true, me: sessionOut_(CURRENT) };
+};
+ADMIN.adminsList = function () {
+  return { ok: true, admins: admins_().map(function (a) { return { email: a.email, name: a.name, role: a.role, roleLabel: ROLES[a.role] || a.role, mpp4u: String(a.mpp4u) === 'yes', status: a.status || 'active', lastLogin: iso_(a.lastLogin), created: iso_(a.created) }; }) };
+};
+ADMIN.adminSave = function (b, who) {
+  return locked_(function () {
+    var email = str_(b.email, 120).toLowerCase(), name = str_(b.name, 80), role = ROLES[b.role] ? b.role : 'viewer', mpp4u = b.mpp4u ? 'yes' : 'no';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fail_('Enter a valid email.');
+    if (!name) fail_('Enter their name.');
+    var a = adminByEmail_(email), temp = '';
+    if (b.isNew) {
+      if (a) fail_('There is already an admin with this email.');
+      temp = tempPassword_(); var salt = Utilities.getUuid();
+      a = { email: email, name: name, role: role, mpp4u: mpp4u, status: 'must_change', salt: salt, hash: pwHash_(salt, temp), created: new Date(), lastLogin: '' };
+      insert_('Admins', a);
+      var mailed = mailTemp_(a, temp, who, true);
+      log_('', who, 'Admin added', name + ' · ' + ROLES[role] + (mpp4u === 'yes' ? ' · MPP4U' : ''), false);
+      var out = ADMIN.adminsList(); out.temp = temp; out.mailed = mailed; out.forName = name; return out;
+    }
+    if (!a) fail_('Admin not found.');
+    if (a.role === 'super' && role !== 'super' && superCount_(a.email) < 1) fail_('Keep at least one active Super Admin.');
+    setRow_('Admins', a, { name: name, role: role, mpp4u: mpp4u });
+    log_('', who, 'Admin changed', name + ' · ' + ROLES[role] + (mpp4u === 'yes' ? ' · MPP4U' : ''), false);
+    return ADMIN.adminsList();
+  });
+};
+ADMIN.adminReset = function (b, who) {
+  var a = adminByEmail_(b.email); if (!a) fail_('Admin not found.');
+  var temp = tempPassword_(), salt = Utilities.getUuid();
+  setRow_('Admins', a, { salt: salt, hash: pwHash_(salt, temp), status: a.status === 'disabled' ? 'disabled' : 'must_change' });
+  var mailed = mailTemp_(a, temp, who, false);
+  log_('', who, 'Admin password reset', a.name, false);
+  var out = ADMIN.adminsList(); out.temp = temp; out.mailed = mailed; out.forName = a.name; return out;
+};
+ADMIN.adminToggle = function (b, who) {
+  var a = adminByEmail_(b.email); if (!a) fail_('Admin not found.');
+  if (b.disable) {
+    if (CURRENT.email && String(a.email).toLowerCase() === String(CURRENT.email).toLowerCase()) fail_('You can\'t disable your own account.');
+    if (a.role === 'super' && superCount_(a.email) < 1) fail_('Keep at least one active Super Admin.');
+    setRow_('Admins', a, { status: 'disabled' });
+  } else setRow_('Admins', a, { status: a.hash ? 'must_change' : 'must_change' });
+  log_('', who, b.disable ? 'Admin disabled' : 'Admin enabled', a.name, false);
+  return ADMIN.adminsList();
+};
+
+/* ======================================================================= dashboard */
+ADMIN.dash = function () {
+  var orders = rows_('Orders'), pays = rows_('Payments'), s = CURRENT, mpp = can_(s, 'mpp4u');
+  var pending = {}; pays.forEach(function (p) { if (p.status === 'Pending') pending[p.ref] = p; });
+  var month = Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyy-MM');
+  var paidMonth = pays.filter(function (p) { return p.status === 'Verified' && p.checkedAt && Utilities.formatDate(new Date(p.checkedAt), 'Asia/Kuala_Lumpur', 'yyyy-MM') === month; }).reduce(function (t, p) { return t + num_(p.amount); }, 0);
+  var open = orders.filter(function (o) { return CLOSED.indexOf(o.status) < 0; });
+  var bal = open.filter(function (o) { return [ST.CONFIRMED, ST.PRODUCTION, ST.READY].indexOf(o.status) >= 0 && num_(o.balanceDue) > 0; });
+  var todo = [];
+  orders.forEach(function (o) {
+    var item = pending[o.ref] ? ['pay', 'Verify payment', o.ref + ' · ' + o.product + ' × ' + o.quantity + ' · RM ' + money_(pending[o.ref].amount)]
+      : o.status === ST.NEW ? ['new', 'Review request', o.ref + ' · ' + o.product + ' × ' + o.quantity + ' · ' + o.org]
+      : o.status === ST.APPROVED ? ['action', 'Send quotation', o.ref + ' · ' + o.product + ' × ' + o.quantity]
+      : o.status === ST.ACCEPTED ? ['action', 'Upload invoice', o.ref + ' · ' + (o.plan === 'deposit' ? '50% deposit' : 'full payment')] : null;
+    if (item) todo.push({ kind: item[0], title: item[1], detail: item[2], area: 'Orders', href: '#/o/' + o.ref, time: iso_(o.updated) });
+  });
+  var wNew = 0;
+  if (mpp) rows_('Welfare').forEach(function (w) {
+    if (w.status === W_ST.NEW || w.status === W_ST.REVIEW) { wNew++; todo.push({ kind: w.status === W_ST.NEW ? 'new' : 'action', title: w.status === W_ST.NEW ? 'Review MPP4U application' : 'Decide MPP4U application', detail: w.ref + ' · RM ' + money_(w.amount) + ' requested', area: 'MPP4U', href: '#/mpp4u/' + w.ref, time: iso_(w.updated) }); }
+  });
+  var wRefs = {}; if (!mpp) rows_('Welfare').forEach(function (w) { wRefs[w.ref] = 1; });
+  var acts = rows_('Activity').filter(function (a) { return !wRefs[a.ref] && !/^Email/.test(a.action); }).slice(-12).reverse().map(cleanRow_);
+  var contentOk = true; try { content_(); } catch (e) { contentOk = false; }
+  var lastContent = rows_('Activity').filter(function (a) { return /^Catalogue|^Pages|^Organisation|^Website photo|^MPP4U page/.test(a.action); }).pop();
+  return { ok: true, me: sessionOut_(s), counts: { todo: todo.length, open: open.length, paidMonth: round_(paidMonth), mpp4u: mpp ? wNew : null, balances: round_(bal.reduce(function (t, o) { return t + num_(o.balanceDue); }, 0)) },
+    todo: todo.slice(0, 12), activity: acts, status: { content: contentOk, mpp4uOpen: wInfo_().open, lastContent: lastContent ? iso_(lastContent.time) : '' } };
+};
+
+/* ======================================================================= Pages & Text (content Sheet "Text" tab) */
+ADMIN.textSave = function (b, who) {
+  return locked_(function () {
+    var sh = catSheet_('Text'), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+    var changes = (b.changes || []).slice(0, 100);
+    changes.forEach(function (c) { catCheck_(sh, head, parseInt(c.row, 10), c.match); });
+    changes.forEach(function (c) {
+      var row = parseInt(c.row, 10), cur = sh.getRange(row, 1, 1, head.length).getValues()[0];
+      sh.getRange(row, 1, 1, head.length).setValues([head.map(function (h, j) { return (h === 'en' || h === 'ms') && c.values && Object.prototype.hasOwnProperty.call(c.values, h) ? catCell_(c.values[h]) : cur[j]; })]);
+    });
+    log_('', who, 'Pages & Text updated', changes.length + ' text(s)', false);
+    return ADMIN.catGet();
+  });
 };
 
 /* ======================================================================= MPP4U (welfare) */
@@ -785,7 +965,7 @@ ADMIN.wInfoSave = function (b, who) {
 };
 
 /* ======================================================================= catalogue helpers */
-var CAT_TABS = ['Products', 'Jersey_Prices', 'Corporate_Prices', 'Add_ons'];
+var CAT_TABS = ['Products', 'Jersey_Prices', 'Corporate_Prices', 'Add_ons', 'Committee', 'Text'];
 function content_() {
   if (!CONFIG.CONTENT_SHEET_ID) fail_('Set CONTENT_SHEET_ID in the Apps Script CONFIG.');
   try { return SpreadsheetApp.openById(CONFIG.CONTENT_SHEET_ID); }
@@ -1023,7 +1203,7 @@ function parseObj_(s) { try { return JSON.parse(s || '{}') || {}; } catch (e) { 
 /* Adds any new column (e.g. after an update) to the end of each tab's heading row. */
 function ensureHeaders_() {
   var cache = CacheService.getScriptCache();
-  if (cache.get('headers_ok_v3')) return;
+  if (cache.get('headers_ok_v4')) return;
   Object.keys(COLS).forEach(function (name) {
     var sh = sheet_(name);
     if (!sh) {
@@ -1037,7 +1217,7 @@ function ensureHeaders_() {
       if (head.indexOf(c) < 0) { head.push(c); sh.getRange(1, head.length).setValue(c); }
     });
   });
-  cache.put('headers_ok_v3', '1', 21600);
+  cache.put('headers_ok_v4', '1', 21600);
 }
 function parseFiles_(s) { try { return JSON.parse(s || '[]'); } catch (e) { return []; } }
 
@@ -1060,7 +1240,6 @@ function fileOut_(id) {
 }
 
 /* sessions, limits, locks */
-function session_(tok) { return tok ? CacheService.getScriptCache().get('sess_' + tok) : null; }
 function tooMany_(key, max) { var c = CacheService.getScriptCache(), n = parseInt(c.get('rl_' + key) || '0', 10); if (n >= max) return true; c.put('rl_' + key, String(n + 1), 3600); return false; }
 function count_(key) { return parseInt(CacheService.getScriptCache().get('rl_' + key) || '0', 10); }
 function bump_(key) { var c = CacheService.getScriptCache(); c.put('rl_' + key, String(parseInt(c.get('rl_' + key) || '0', 10) + 1), 3600); }

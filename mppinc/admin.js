@@ -6,7 +6,8 @@
   var SKEY = 'mppinc-admin';
   var MAXMB = CFG.MAX_FILE_MB || 5;
   var A = { session: '', name: '', list: null, detail: null, settings: null, loading: false, error: '', filter: 'action', q: '', menu: false, toast: '', forms: {}, open: {} };
-  try { var saved = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (saved) { A.session = saved.session; A.name = saved.name; } } catch (e) { /* private mode */ }
+  try { var saved = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (saved) { A.session = saved.session; A.name = saved.name; A.me = saved.me || null; } } catch (e) { /* private mode */ }
+  function saveSess() { try { sessionStorage.setItem(SKEY, JSON.stringify({ session: A.session, name: A.name, me: A.me })); } catch (e) { /* ignore */ } }
 
   function ic(p, s, c) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (c || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>'; }
   var I = { inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
@@ -17,12 +18,22 @@
     img: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
     plus: 'M12 5v14M5 12h14', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
     heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z', text: 'M4 7V4h16v3M9 20h6M12 4v16',
+    org: 'M12 3v4M5 14v-3h14v3M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 7v10',
+    key: 'M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zM15.5 7.5l3 3L22 7l-3-3', user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    lock: 'M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4', mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
+    up2: 'M12 19V5M5 12l7-7 7 7', down: 'M12 5v14M19 12l-7 7-7-7',
     check: 'M20 6L9 17l-5-5', x: 'M18 6L6 18M6 6l12 12', menu: 'M4 7h16M4 12h16M4 17h16', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v5M12 16.5v.5', back: 'M15 18l-6-6 6-6',
     link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0' };
 
   function parts() { return location.hash.replace(/^#\/?/, '').split('/'); }
   function view() {
     var p = parts();
+    if (!p[0]) return { v: 'dash' };
+    if (p[0] === 'orders') return { v: 'list' };
+    if (p[0] === 'pages') return { v: 'pages', group: p[1] || '' };
+    if (p[0] === 'org') return { v: 'org', row: p[1] || '' };
+    if (p[0] === 'settings') return { v: 'settings', tab: p[1] || 'orders' };
     if (p[0] === 'o' && p[1]) return { v: 'order', ref: decodeURIComponent(p[1]) };
     if (p[0] === 'settings') return { v: 'settings' };
     if (p[0] === 'mpp4u') return { v: 'mpp4u', ref: p[1] ? decodeURIComponent(p[1]) : '' };
@@ -40,7 +51,7 @@
   function errText(err) { return err && err.notSetup ? 'The order system isn\'t connected yet. Put the Apps Script web app URL in config.js (API_URL).' : err && err.server ? err.message : 'Couldn\'t reach the order system. Check your connection and try again.'; }
   function signOut(expired) {
     if (!expired && A.session) O.api('logout', { session: A.session }).catch(function () {});
-    A.session = ''; A.name = ''; A.list = null; A.detail = null; A.forms = {};
+    A.session = ''; A.name = ''; A.me = null; A.list = null; A.detail = null; A.forms = {}; A.dash = null; A.cat = null; A.admins = null; A.wList = null; A.wDetail = null; A.settings = null; A.temp = null;
     try { sessionStorage.removeItem(SKEY); } catch (e) { /* ignore */ }
     if (expired) form('login').msg = 'Your session ended. Please sign in again.';
     render();
@@ -48,14 +59,15 @@
 
   /* ---------------------------------------------------------------- shell */
   function shell(active, body) {
-    var nav = [['list', '#/', I.inbox, 'Orders'], ['mpp4u', '#/mpp4u', I.heart, 'MPP4U'], ['catalogue', '#/catalogue', I.shirt, 'Catalogue'], ['settings', '#/settings', I.cog, 'Order settings']];
+    var nav = [['dash', '#/', I.grid, 'Dashboard'], ['list', '#/orders', I.inbox, 'Orders'], ['mpp4u', '#/mpp4u', I.heart, 'MPP4U'], ['catalogue', '#/catalogue', I.shirt, 'Catalogue'],
+      ['pages', '#/pages', I.text, 'Pages &amp; Text'], ['org', '#/org', I.org, 'Organisation Chart'], ['settings', '#/settings', I.cog, 'Settings']].filter(function (n) { return n[0] !== 'mpp4u' || P().mpp4u; });
     var links = nav.map(function (n) { return '<a class="side-link" href="' + n[1] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[2]) + n[3] + '</a>'; }).join('') +
       '<a class="side-link" href="index.html" target="_blank" rel="noopener">' + ic(I.ext) + 'View website</a>';
     return '<div class="admin">' +
       '<header class="a-top"><a class="a-brand" href="#/"><span class="logo"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></span><span><strong>MPP Inc</strong><small>ADMIN</small></span></a>' +
       '<button type="button" class="a-burger" data-a="menu" aria-expanded="' + A.menu + '" aria-label="Open menu">' + ic(I.menu, 22, '#fff') + '</button></header>' +
       '<aside class="a-side' + (A.menu ? ' open' : '') + '"><a class="a-brand" href="#/"><span class="logo"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></span><span><strong>MPP Inc</strong><small>ADMIN</small></span></a>' +
-      '<nav aria-label="Admin">' + links + '</nav><div class="a-user"><span class="av">' + esc((A.name || '?').slice(0, 2).toUpperCase()) + '</span><span><strong>' + esc(A.name) + '</strong><small>Signed in</small></span></div>' +
+      '<nav aria-label="Admin">' + links + '</nav><div class="a-user"><span class="av">' + esc(String((A.me && A.me.name) || A.name || '?').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase()) + '</span><span><strong>' + esc((A.me && A.me.name) || A.name) + '</strong><small>' + esc((A.me && A.me.roleLabel) || 'Signed in') + '</small></span></div>' +
       '<button type="button" class="side-link" data-a="signout">' + ic(I.out) + 'Sign out</button></aside>' +
       '<main class="a-main" id="main">' + (A.toast ? '<div class="toast" role="status">' + ic(I.check, 18, '#1C6B3F') + esc(A.toast) + '</div>' : '') + body + '</main></div>';
   }
@@ -67,21 +79,21 @@
   function pageLogin() {
     var F = form('login');
     return '<div class="a-login"><form class="card" data-af="login" novalidate><div class="a-logos"><img src="assets/img/upsi-logo.png" alt="Universiti Pendidikan Sultan Idris"><img src="assets/img/mppinc-logo.png" alt="MPP Inc"></div>' +
-      '<div class="stack" style="gap:6px"><h1>Admin sign in</h1><p>Manage quote requests, quotations, invoices and payments.</p></div>' +
+      '<div class="stack" style="gap:6px"><h1>Admin sign in</h1><p>Sign in with your own admin email and password.</p></div>' +
       (F.msg ? '<div class="form-alert" role="alert" id="a-alert" tabindex="-1">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(F.msg) + '</span></div>' : '') +
-      '<div class="field"><label for="af-name">Your name</label><span class="hint">Shown in the order history.</span><input id="af-name" data-f="login:name" type="text" autocomplete="name" value="' + esc(F.v.name || '') + '" required></div>' +
-      '<div class="field"><label for="af-password">Admin password</label><input id="af-password" data-f="login:password" type="password" autocomplete="current-password" required></div>' +
+      '<div class="field"><label for="af-email">Email</label><input id="af-email" data-f="login:email" type="text" inputmode="email" autocomplete="username" value="' + esc(F.v.email || '') + '" required></div>' +
+      '<div class="field"><label for="af-password">Password</label><input id="af-password" data-f="login:password" type="password" autocomplete="current-password" required></div>' +
       '<button type="submit" class="btn btn-red submit" style="align-self:stretch"' + (F.status === 'sending' ? ' aria-busy="true" disabled><span class="spin" aria-hidden="true"></span>Signing in…' : '>Sign in') + '</button>' +
+      '<p class="muted" style="margin:0;text-align:center">Forgot your password? Ask a Super Admin to reset it.<br>First-time setup: type your name and the shared admin password.</p>' +
       '<a href="index.html" class="back-site">← Back to the website</a></form></div>';
   }
   function doLogin() {
     var F = form('login');
-    if (!String(F.v.name || '').trim() || !F.v.password) { F.msg = 'Enter your name and the admin password.'; render(); focus('#a-alert'); return; }
+    if (!String(F.v.email || '').trim() || !F.v.password) { F.msg = 'Enter your email and password.'; render(); focus('#a-alert'); return; }
     F.status = 'sending'; F.msg = ''; render();
-    O.api('login', { name: F.v.name, password: F.v.password }).then(function (out) {
-      A.session = out.session; A.name = out.name; A.forms = {};
-      try { sessionStorage.setItem(SKEY, JSON.stringify({ session: A.session, name: A.name })); } catch (e) { /* ignore */ }
-      render();
+    O.api('login', { email: String(F.v.email).trim(), name: String(F.v.email).trim(), password: F.v.password }).then(function (out) {
+      A.session = out.session; A.me = out.me; A.name = out.me.name; A.forms = {};
+      saveSess(); render();
     }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); F.v.password = ''; render(); focus('#a-alert'); });
   }
 
@@ -180,6 +192,7 @@
       '<div class="btnrow">' + sbtn(fn, ic(I.up, 18) + (replacing ? 'Replace and resend' : 'Upload and send to student')) + '</div></form>';
   }
   function nextStep(o, pays) {
+    if (!P().edit) return viewOnly('change orders');
     var pending = pays.filter(function (p) { return p.status === 'Pending'; });
     var out = '';
     pending.forEach(function (p) {
@@ -212,7 +225,7 @@
   function pageOrder(ref) {
     var D = A.detail;
     if (!D || D.order.ref !== ref) { if (!A.loading && !A.error) setTimeout(function () { loadOrder(ref); }, 0); }
-    if (!D || D.order.ref !== ref) return shell('list', topbar('<a href="#/">Orders</a> / ' + esc(ref), esc(ref)) + (A.error ? '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="reload">Try again</button>' : '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading order…</div>'));
+    if (!D || D.order.ref !== ref) return shell('list', topbar('<a href="#/orders">Orders</a> / ' + esc(ref), esc(ref)) + (A.error ? '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="reload">Try again</button>' : '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading order…</div>'));
     if (!A.settings && !A.settingsLoading) { A.settingsLoading = true; call('settingsGet').then(function (out) { A.settings = out.settings; render(); }).catch(function () {}); }
     var o = D.order, pays = D.payments || [], st = O.STATUS[o.status] || {};
     var open = OPEN.indexOf(o.status) >= 0;
@@ -229,7 +242,7 @@
       (o.reviewedBy ? '<p class="muted">' + (o.status === 'REJECTED' ? 'Not approved' : 'Approved') + ' by ' + esc(o.reviewedBy) + (o.reviewNote ? ' – ' + esc(o.reviewNote) : '') + '</p>' : '');
     var nf = form('notes'); if (nf.v.ref !== o.ref) { nf.v = { ref: o.ref, pic: o.pic || '', adminNotes: o.adminNotes || '' }; }
     var acts = (D.activity || []).map(function (a) { return '<li' + (/FAILED/.test(a.action) ? ' class="act-fail"' : '') + '><span class="adot"></span><span class="at"><strong>' + esc(a.action) + '</strong><small>' + esc(a.who) + (a.detail ? ' · ' + esc(a.detail) : '') + (String(a.public) === 'true' ? '' : ' · admins only') + '</small></span><span class="aw">' + esc(d(a.time)) + '</span></li>'; }).join('');
-    var body = topbar('<a href="#/">Orders</a> / ' + esc(o.ref), esc(o.ref) + ' ' + O.chip(O.statusLabel(o.status, 'en'), st.kind),
+    var body = topbar('<a href="#/orders">Orders</a> / ' + esc(o.ref), esc(o.ref) + ' ' + O.chip(O.statusLabel(o.status, 'en'), st.kind),
       '<button type="button" class="btn btn-line btn-sm" data-a="resend" title="Send the student the email for the current status again">' + ic(I.bell, 16) + 'Resend email</button><button type="button" class="btn btn-line btn-sm" data-a="copylink">' + ic(I.link, 16) + 'Copy student\'s link</button><button type="button" class="btn btn-line btn-sm" data-a="reload">Refresh</button>') +
       (st.step >= 0 ? '<div class="card a-blk">' + O.tracker(o.status, 'en') + '</div>' : '') +
       '<div class="track-grid"><div class="stack" style="gap:20px">' + nextStep(o, pays) + pcard + (docs ? blk('Quotation and invoice', docs) : '') + blk('Request and design', request) + '</div>' +
@@ -250,14 +263,14 @@
     var F = form('settings');
     if (!A.settings && !A.settingsLoading) { A.settingsLoading = true; call('settingsGet').then(function (out) { A.settings = out.settings; A.settingsLoading = false; render(); }).catch(function (err) { A.settingsLoading = false; A.error = errText(err); render(); }); }
     if (A.settings && !F.v._loaded) { SETTINGS.forEach(function (s) { F.v[s[0]] = A.settings[s[0]] || ''; }); F.v._loaded = true; }
-    var body = topbar('Admin / Order settings', 'Order settings') + '<p class="muted">Shown to students on the website and in emails. Bank details are not stored here – they appear on the quotation and invoice PDFs you upload.</p>';
+    var body = topbar('Admin / Settings', 'Settings') + settingsTabs('orders') + (P().super ? '' : viewOnly('change order settings')) + '<p class="muted">Shown to students on the website and in emails. Bank details are not stored here – they appear on the quotation and invoice PDFs you upload.</p>';
     if (A.settings) {
       var hasBof = !!A.settings.bofFileId;
-      body += '<section class="card a-blk"><h2>Business Order Form (blank)</h2><p class="muted">Students download this in step 1 of Request a Quote. When the format changes, upload the newest PDF here – the website uses it straight away.</p>' +
+      if (P().super) body += '<section class="card a-blk"><h2>Business Order Form (blank)</h2><p class="muted">Students download this in step 1 of Request a Quote. When the format changes, upload the newest PDF here – the website uses it straight away.</p>' +
         (hasBof ? '<div class="doc-row"><span class="dicon">' + ic(I.doc, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(A.settings.bofFileName || 'Business Order Form') + '</strong><small>Updated ' + esc(A.settings.bofUpdated || '') + '</small></span><button type="button" class="btn btn-line btn-sm" data-a="bofopen">' + ic(I.doc, 16) + 'Open</button></div>' : '<p class="muted"><strong>Not uploaded yet.</strong> Until you upload it, the website uses the link in the content Sheet (Documents tab), if there is one.</p>') +
         '<form data-af="bofup" class="stack" style="gap:14px" novalidate>' + fAlert('bofup') + pdfBox('bofup', hasBof ? 'Upload a newer version' : 'Upload the form', 'PDF, up to ' + MAXMB + ' MB.') + '<div class="btnrow">' + sbtn('bofup', ic(I.up, 18) + (hasBof ? 'Replace the form' : 'Upload the form'), 'btn-navy') + '</div></form></section>';
     }
-    body += !A.settings ? '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>' : '<form class="card pay-form" data-af="settings" novalidate>' + fAlert('settings') + '<div class="fields">' +
+    body += !A.settings ? '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>' : !P().super ? blk('Current order settings', SETTINGS.map(function (x) { return kv(x[1], esc(A.settings[x[0]] || '–')); }).join(''), 'kvs') : '<form class="card pay-form" data-af="settings" novalidate>' + fAlert('settings') + '<div class="fields">' +
       SETTINGS.map(function (s) { return field('settings', s[0], s[1], inp('settings', s[0], /Days$/.test(s[0]) ? 'number' : s[0] === 'mapsLink' ? 'url' : 'text', /Days$/.test(s[0]) ? ' min="1" step="1"' : ''), s[2], s[0] === 'collectPoint'); }).join('') +
       '</div>' + sbtn('settings', ic(I.check, 18, '#fff') + 'Save settings', 'btn-navy') + '</form>';
     return shell('settings', body);
@@ -303,6 +316,7 @@
       field('winfo', 'w_elig_en', 'Who can apply – English (one per line)', area('winfo', 'w_elig_en', 3, 'Leave empty to hide this list')) + field('winfo', 'w_elig_ms', 'Who can apply – Malay (one per line)', area('winfo', 'w_elig_ms', 3)) + '</div>' +
       '<label class="check"><input type="checkbox" data-a-yes="winfo:w_open"' + (F.v.w_open !== 'no' ? ' checked' : '') + '><span>Applications are open (untick to close the form, e.g. between rounds)</span></label>' +
       '<div class="btnrow">' + sbtn('winfo', ic(I.check, 18, '#fff') + 'Save page content', 'btn-navy') + '</div></form></section>';
+    if (!P().mpp4uEdit) content = '';
     return shell('mpp4u', head + kpis + '<div class="card a-table"><div class="a-tools">' + tabs + '<label class="sr-only" for="w-search">Search</label><input id="w-search" class="a-search" type="search" placeholder="Search name, matric or reference" value="' + esc(A.wq || '') + '" data-w-search></div>' + table + '</div>' + content);
   }
   function wTable(head, rows, total) {
@@ -320,7 +334,7 @@
     var a = D.app, open = a.status === 'NEW' || a.status === 'REVIEW', inc = a.income || [], exp = a.expenses || [], fam = a.family || [], par = a.parents || [];
     var F = form('wdec'); if (F.v.ref !== a.ref) F.v = { ref: a.ref, amount: Number(a.amount).toFixed(2), note: '' };
     var hh = sum(par, 'income');
-    var decision = open ? blk('Decision', '<div class="stat3"><div>' + kv('Requested', '<span class="big">' + rm(a.amount) + '</span>') + '</div><div>' + kv('Parents / guardian income', rm(hh) + ' / month') + '</div><div>' + kv('Student income − expenses', rm(sum(inc, 'amount')) + ' − ' + rm(sum(exp, 'amount'))) + '</div></div>' +
+    var decision = open && !P().mpp4uEdit ? viewOnly('decide MPP4U applications') : open ? blk('Decision', '<div class="stat3"><div>' + kv('Requested', '<span class="big">' + rm(a.amount) + '</span>') + '</div><div>' + kv('Parents / guardian income', rm(hh) + ' / month') + '</div><div>' + kv('Student income − expenses', rm(sum(inc, 'amount')) + ' − ' + rm(sum(exp, 'amount'))) + '</div></div>' +
         fAlert('wdec') + '<div class="fields" style="grid-template-columns:220px minmax(0,1fr)">' + field('wdec', 'amount', 'Amount approved (RM)', inp('wdec', 'amount', 'number', ' min="0" step="0.01"')) + field('wdec', 'note', 'Note to the student', area('wdec', 'note', 2, 'Required if not approved; e.g. how and when the help is given')) + '</div>' +
         '<div class="btnrow">' + sbtn('wdec', ic(I.check, 18, '#fff') + 'Approve', 'btn-navy', 'wapprove') + sbtn('wdec', 'Not approved', 'btn-line', 'wreject') + (a.status === 'NEW' ? '<button type="button" class="btn btn-line" data-a="wreview">Mark under review</button>' : '') + '</div>', 'next')
       : blk('Decision: ' + esc((WST[a.status] || [a.status])[0]), (a.status === 'APPROVED' ? kv('Amount approved', '<span class="big" style="color:#1C6B3F !important">' + rm(a.approvedAmount) + '</span>') : '') + (a.decisionNote ? kv('Note to the student', esc(a.decisionNote)) : '') + kv('Decided by', esc(a.decidedBy) + ' · ' + esc(d(a.decidedAt))));
@@ -358,6 +372,10 @@
     Corporate_Prices: { title: 'Corporate prices', add: 'Add type', note: 'Prices are per piece in RM.', cols: [
       ['type_en', 'Type (English)', 'text', '', true], ['type_ms', 'Type (Malay)', 'text'], ['desc_en', 'Description (English)', 'area'], ['desc_ms', 'Description (Malay)', 'area'],
       ['men', 'Men (RM)', 'money'], ['women', 'Women (RM)', 'money'], ['min_qty', 'Minimum quantity', 'number']] },
+    Committee: { title: 'Organisation Chart', add: 'Add member', hidden: true, note: '', cols: [
+      ['name_en', 'Name', 'text', '', true], ['name_ms', 'Name (Malay, if different)', 'text'], ['role_en', 'Position (English)', 'text', '', true], ['role_ms', 'Position (Malay)', 'text'],
+      ['level', 'Level', 'select', '', true, [['leader', 'Top leadership'], ['manager', 'Manager'], ['member', 'Member']]], ['reports_to', 'Reports to', 'text', 'For members: the name of their manager, exactly as written.'],
+      ['photo', 'Photo', 'image'], ['order', 'Order on the page', 'number', 'Lower numbers show first.'], ['show', 'Show on the website', 'yesno', 'Show this person on the About page']] },
     Add_ons: { title: 'Add-ons', add: 'Add item', note: 'Extra charges shown under the price lists.', cols: [
       ['group', 'Group', 'select', '', true, [['size', 'Size surcharge (3XL and up)'], ['jersey', 'Jersey add-on'], ['corporate', 'Corporate add-on']]],
       ['item_en', 'Item (English)', 'text', '', true], ['item_ms', 'Item (Malay)', 'text'], ['price', 'Price (RM)', 'money']] }
@@ -377,14 +395,14 @@
   function pageCatalogue(v) {
     if (!A.cat && !A.catLoading && !A.error) setTimeout(loadCat, 0);
     var tab = v.tab, spec = CAT[tab];
-    var tabs = '<div class="pills cat-tabs" role="tablist" aria-label="Catalogue tables">' + Object.keys(CAT).map(function (t) { return '<a class="pill" role="tab" href="#/catalogue/' + t + '" aria-selected="' + (t === tab) + '" aria-pressed="' + (t === tab) + '">' + CAT[t].title + '</a>'; }).join('') + '</div>';
+    var tabs = '<div class="pills cat-tabs" role="tablist" aria-label="Catalogue tables">' + Object.keys(CAT).filter(function (t) { return !CAT[t].hidden; }).map(function (t) { return '<a class="pill" role="tab" href="#/catalogue/' + t + '" aria-selected="' + (t === tab) + '" aria-pressed="' + (t === tab) + '">' + CAT[t].title + '</a>'; }).join('') + '</div>';
     var head = topbar('Admin / Catalogue', 'Catalogue', '<button type="button" class="btn btn-line btn-sm" data-a="catreload">Refresh</button>' + (A.catUrl ? '<a class="btn btn-line btn-sm" href="' + esc(A.catUrl) + '" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'Open content Sheet</a>' : ''));
     var info = '<div class="notice-wait">' + ic(I.info, 20, '#0E3A5C') + '<span>Changes are saved to the website content Google Sheet and show on the website within a minute or two (visitors may need to refresh). You can still edit the Sheet directly as well.</span></div>';
     if (A.error) return shell('catalogue', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="catreload">Try again</button>');
     if (!A.cat) return shell('catalogue', head + tabs + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading the catalogue…</div>');
     var T = A.cat[tab];
     if (T.missing) return shell('catalogue', head + tabs + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>The content Sheet has no "' + esc(tab) + '" tab.</span></div>');
-    if (v.row) return shell('catalogue', head + tabs + catEdit(tab, v.row));
+    if (v.row) return shell('catalogue', head + tabs + (P().edit ? catEdit(tab, v.row) : viewOnly('edit the catalogue')));
     var rows = T.rows.slice(), cols = colsFor(tab), list;
     if (tab === 'Products') {
       rows.sort(function (a, b) { return (parseFloat(a.order) || 999) - (parseFloat(b.order) || 999); });
@@ -402,8 +420,10 @@
           '<td class="go"><span class="btnrow" style="justify-content:flex-end"><a class="btn btn-line btn-sm" href="#/catalogue/' + tab + '/' + r._row + '">Edit</a><button type="button" class="btn btn-line btn-sm danger-btn" data-a="catdel" data-tab="' + tab + '" data-row="' + r._row + '" aria-label="Delete">' + ic(I.trash, 16) + '</button></span></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty">No rows yet.</p>') + '</div>';
     }
+    if (!P().edit) return shell('catalogue', head + tabs + viewOnly('edit the catalogue') + '<div class="ro">' + list + '</div>');
     return shell('catalogue', head + tabs + info + '<div class="row-between"><p class="muted" style="margin:0">' + esc(spec.note) + '</p><a class="btn btn-red btn-sm" href="#/catalogue/' + tab + '/new">' + ic(I.plus, 16, '#fff') + esc(spec.add) + '</a></div>' + list);
   }
+  function listHref(tab) { return tab === 'Committee' ? '#/org' : '#/catalogue/' + tab; }
   function catRow(tab, row) { return (A.cat[tab].rows || []).filter(function (r) { return String(r._row) === String(row); })[0]; }
   function catEdit(tab, row) {
     var isNew = row === 'new', r = isNew ? null : catRow(tab, row), fn = 'cat-' + tab + '-' + row, F = form(fn);
@@ -413,13 +433,14 @@
       cols.forEach(function (c) { F.v[c[0]] = r ? r[c[0]] : ''; });
       if (isNew && tab === 'Products') { F.v.show = 'yes'; F.v.order = String((A.cat.Products.rows || []).reduce(function (m, x) { return Math.max(m, parseFloat(x.order) || 0); }, 0) + 1); }
       if (isNew && tab === 'Add_ons') F.v.group = 'jersey';
+      if (isNew && tab === 'Committee') { F.v.show = 'yes'; F.v.level = 'member'; F.v.order = String((A.cat.Committee.rows || []).reduce(function (m, x) { return Math.max(m, parseFloat(x.order) || 0); }, 0) + 1); }
       F.v._init = true;
     }
     var fields = cols.map(function (c) {
       var name = c[0], type = c[2] || 'text', hint = c[3] || '', ctl;
       if (type === 'area') ctl = area(fn, name, 3);
       else if (type === 'select') ctl = '<select id="af-' + fn + '-' + name + '" data-f="' + fn + ':' + name + '">' + (c[5] || []).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(F.v[name]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
-      else if (type === 'yesno') ctl = '<label class="check"><input type="checkbox" data-a-yes="' + fn + ':' + name + '"' + (isShown({ show: F.v[name] }) ? ' checked' : '') + '><span>Show this product in the Catalogue</span></label>';
+      else if (type === 'yesno') { ctl = '<label class="check"><input type="checkbox" data-a-yes="' + fn + ':' + name + '"' + (isShown({ show: F.v[name] }) ? ' checked' : '') + '><span>' + esc(c[3] || 'Show this product in the Catalogue') + '</span></label>'; hint = ''; }
       else if (type === 'image') {
         var up = form(fn).status === 'uploading';
         ctl = '<div class="img-field"><div class="pimg big">' + (F.v[name] ? '<img src="' + esc(imgSrc(F.v[name])) + '" alt="Current photo" onerror="this.style.display=\'none\'">' : ic(I.img, 32, '#8A97A6')) + '</div><div class="stack" style="gap:10px;flex:1;min-width:0">' +
@@ -450,8 +471,167 @@
     if (Object.keys(e).length) { F.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
     F.status = 'sending'; F.msg = ''; render();
     call('catSave', { tab: tab, row: row === 'new' ? '' : row, values: vals, match: row === 'new' ? null : matchOf(tab, row) }).then(function (out) {
-      A.cat = out.tabs; delete A.forms[fn]; location.hash = '#/catalogue/' + tab; toast(row === 'new' ? 'Added. It shows on the website within a minute or two.' : 'Saved. Changes show on the website within a minute or two.');
+      A.cat = out.tabs; delete A.forms[fn]; location.hash = listHref(tab); toast(row === 'new' ? 'Added. It shows on the website within a minute or two.' : 'Saved. Changes show on the website within a minute or two.');
     }).catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); focus('#a-alert'); });
+  }
+
+  /* ---------------------------------------------------------------- permissions */
+  function P() { return (A.me && A.me.perms) || { edit: true, mpp4u: true, mpp4uEdit: true, super: true }; }
+  function viewOnly(what) { return '<div class="notice-wait">' + ic(I.eye, 20, '#0E3A5C') + '<span>View only – your admin role (' + esc((A.me && A.me.roleLabel) || '') + ') can\'t ' + what + '. Ask a Super Admin if you need this.</span></div>'; }
+
+  /* ---------------------------------------------------------------- dashboard */
+  function loadDash() {
+    A.dashLoading = true; A.error = ''; render();
+    call('dash').then(function (out) { A.dash = out; if (out.me) { A.me = out.me; saveSess(); } A.dashLoading = false; render(); }).catch(function (err) { A.dashLoading = false; A.error = errText(err); render(); });
+  }
+  function pageDash() {
+    if (!A.dash && !A.dashLoading && !A.error) setTimeout(loadDash, 0);
+    var hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    var first = String((A.me && A.me.name) || A.name || '').split(' ')[0];
+    var head = topbar('Admin / Dashboard', esc(hello + (first ? ', ' + first : '')), '<button type="button" class="btn btn-line btn-sm" data-a="dashreload">Refresh</button><a class="btn btn-line btn-sm" href="index.html" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'View website</a>');
+    var boot = A.me && A.me.bootstrap ? '<div class="form-alert" role="status" style="background:#FEF7E0;border-color:#F0C878;color:#5B4A12">' + ic(I.info, 20, '#7A4B00') + '<span><strong>You signed in with the shared password.</strong> Add each admin with their own email in <a href="#/settings/admins">Settings → Admins &amp; Access</a> – start with yourself as Super Admin. Once the first account exists, the shared password stops working.</span></div>' : '';
+    if (A.error) return shell('dash', head + boot + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div>');
+    if (!A.dash) return shell('dash', head + boot + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>');
+    var D = A.dash, c = D.counts;
+    var kpi = function (n, l, k, href) { return '<a class="kpi ' + k + '" href="' + href + '" style="text-decoration:none"><strong>' + n + '</strong><span>' + l + '</span></a>'; };
+    var kpis = '<div class="kpis">' + kpi(c.todo, 'Need action now', 'pay', '#/orders') + kpi(c.open, 'Open orders', 'new', '#/orders') + kpi('RM ' + Math.round(c.paidMonth).toLocaleString('en-MY'), 'Paid this month', 'ok', '#/orders') +
+      (c.mpp4u === null ? '' : kpi(c.mpp4u, 'MPP4U to review', 'action', '#/mpp4u')) + kpi('RM ' + Math.round(c.balances).toLocaleString('en-MY'), 'Balances pending', 'nego', '#/orders') + '</div>';
+    var icon = { pay: I.doc, new: I.inbox, action: I.up };
+    var todo = D.todo.length ? D.todo.map(function (t) { return '<div class="doc-row"><span class="dicon">' + ic(icon[t.kind] || I.inbox, 20, '#0E3A5C') + '</span><span class="dt"><strong>' + esc(t.title) + '</strong><small>' + esc(t.detail) + '</small></span>' + O.chip(t.area, 'grey') + '<a class="btn btn-navy btn-sm" href="' + esc(t.href) + '">Open</a></div>'; }).join('')
+      : '<p class="muted" style="margin:0">Nothing needs your action right now.</p>';
+    var quick = [['plus', 'Add a product', '#/catalogue/Products/new', P().edit], ['text', 'Edit website text', '#/pages', P().edit], ['org', 'Update the organisation chart', '#/org', P().edit],
+      ['heart', 'Update MPP4U figures', '#/mpp4u', P().mpp4uEdit], ['doc', 'Upload Business Order Form', '#/settings', P().super], ['user', 'Add an admin', '#/settings/admins', P().super]]
+      .filter(function (q) { return q[3]; }).map(function (q) { return '<a class="card quick" href="' + q[2] + '">' + ic(I[q[0]] || q[0], 22, '#0E7FA3') + esc(q[1]) + '</a>'; }).join('');
+    var acts = D.activity.length ? '<ol class="acts">' + D.activity.map(function (x) { return '<li' + (/FAILED/.test(x.action) ? ' class="act-fail"' : '') + '><span class="adot"></span><span class="at"><strong>' + esc(x.action + (x.ref ? ' ' + x.ref : '')) + '</strong><small>' + esc(x.who) + (x.detail ? ' · ' + esc(x.detail) : '') + '</small></span><span class="aw">' + esc(d(x.time)) + '</span></li>'; }).join('') + '</ol>' : '<p class="muted">No activity yet.</p>';
+    var st = D.status, ok = function (b, y, n) { return '<span style="color:' + (b ? '#1C6B3F' : '#A01D1D') + '">' + (b ? y : n) + '</span>'; };
+    return shell('dash', head + boot + kpis + '<div class="track-grid"><div class="stack" style="gap:20px">' + blk('Needs your action', todo, D.todo.length ? 'next' : '') +
+      (quick ? blk('Quick actions', '<div class="quick-grid">' + quick + '</div>') : '') + '</div><aside class="stack" style="gap:20px">' + blk('Recent activity', acts) +
+      blk('Website status', kv('Content Sheet', ok(st.content, 'Connected', 'Can\'t open – check sharing')) + kv('Order system', ok(true, 'Connected', '')) + kv('MPP4U applications', st.mpp4uOpen ? 'Open' : 'Closed') + (st.lastContent ? kv('Last content change', esc(d(st.lastContent))) : ''), 'kvs') + '</aside></div>');
+  }
+
+  /* ---------------------------------------------------------------- Pages & Text */
+  var TEXT_GROUPS = [['home', 'Home'], ['about', 'About MPP Inc'], ['cat', 'Catalogue'], ['terms', 'Terms & Conditions'], ['contact', 'Footer & contact']];
+  function groupOf(key) { var g = String(key).split('.')[0]; return TEXT_GROUPS.some(function (x) { return x[0] === g; }) ? g : 'other'; }
+  function pagePages(v) {
+    if (!A.cat && !A.catLoading && !A.error) setTimeout(loadCat, 0);
+    var groups = TEXT_GROUPS.slice(), on = v.group || 'home';
+    var head = topbar('Admin / Pages &amp; Text', 'Pages &amp; Text', (A.catUrl ? '<a class="btn btn-line btn-sm" href="' + esc(A.catUrl) + '" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'Open content Sheet</a>' : '') + '<a class="btn btn-line btn-sm" href="index.html#/' + ({ home: 'home', about: 'about', cat: 'catalogue', terms: 'terms', contact: 'home' }[on] || 'home') + '" target="_blank" rel="noopener">' + ic(I.eye, 16) + 'View this page</a>');
+    if (A.error) return shell('pages', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="catreload">Try again</button>');
+    if (!A.cat) return shell('pages', head + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>');
+    var T = A.cat.Text || { rows: [] };
+    if (T.rows.some(function (r) { return groupOf(r.key) === 'other'; })) groups.push(['other', 'Other']);
+    var tabs = '<div class="pills cat-tabs" role="tablist">' + groups.map(function (g) { return '<a class="pill" role="tab" href="#/pages/' + g[0] + '" aria-selected="' + (g[0] === on) + '" aria-pressed="' + (g[0] === on) + '">' + esc(g[1]) + '</a>'; }).join('') + '</div>';
+    var rows = T.rows.filter(function (r) { return groupOf(r.key) === on; }), fn = 'text-' + on, F = form(fn), ro = !P().edit;
+    if (!F.v._init) { rows.forEach(function (r) { F.v['en_' + r._row] = r.en; F.v['ms_' + r._row] = r.ms; }); F.v._init = true; }
+    var items = rows.map(function (r) {
+      var isImg = /image|photo|img$/i.test(r.key), label = esc(r.note || r.key);
+      if (isImg) {
+        var up = F.status === 'uploading';
+        return '<div class="card text-row img"><div class="stack" style="gap:4px"><strong>' + label + '</strong><small class="mono">' + esc(r.key) + '</small></div><div class="img-field"><div class="pimg big" style="width:240px;height:120px">' + (F.v['en_' + r._row] ? '<img src="' + esc(imgSrc(F.v['en_' + r._row])) + '" alt="" style="object-fit:cover" onerror="this.style.display=\'none\'">' : ic(I.img, 32, '#8A97A6')) + '</div>' +
+          (ro ? '' : '<div class="stack" style="gap:8px;flex:1;min-width:220px"><label class="btn btn-line btn-sm" for="af-' + fn + '-up-' + r._row + '" style="align-self:flex-start">' + (up ? '<span class="spin dark" aria-hidden="true"></span>Uploading…' : ic(I.up, 16) + 'Upload a new photo') + '</label><input class="sr-only" id="af-' + fn + '-up-' + r._row + '" type="file" accept="image/jpeg,image/png,image/webp" data-acat-img="' + fn + ':en_' + r._row + '"><span class="hint">JPG or PNG, landscape, up to ' + MAXMB + ' MB.</span>' + inp(fn, 'en_' + r._row, 'text', ' placeholder="Drive link or file path"') + '</div>') + '</div></div>';
+      }
+      var long = String(r.en || '').length > 70 || String(r.ms || '').length > 70;
+      var ctl = function (lang) { return long ? area(fn, lang + '_' + r._row, 3) : inp(fn, lang + '_' + r._row, 'text'); };
+      return '<div class="card text-row"><div class="stack" style="gap:4px"><strong>' + label + '</strong><small class="mono">' + esc(r.key) + '</small></div>' +
+        '<div class="field"><label for="af-' + fn + '-en_' + r._row + '">English</label>' + (ro ? '<p>' + esc(r.en) + '</p>' : ctl('en')) + '</div><div class="field"><label for="af-' + fn + '-ms_' + r._row + '">Bahasa Melayu</label>' + (ro ? '<p>' + esc(r.ms) + '</p>' : ctl('ms')) + '</div></div>';
+    }).join('') || '<p class="muted">No texts in this group.</p>';
+    var info = '<div class="notice-wait">' + ic(I.info, 20, '#0E3A5C') + '<span>Edit English and Malay side by side. Changes save to the website content Sheet and show on the website within a minute or two.</span></div>';
+    return shell('pages', head + (ro ? viewOnly('edit website text') : '') + tabs + info + '<form class="card a-blk" data-af="' + fn + '" data-text="' + on + '" novalidate><div class="row-between"><h2>' + esc((groups.filter(function (g) { return g[0] === on; })[0] || [0, ''])[1]) + '</h2><span class="muted">' + rows.length + ' text(s)</span></div>' + fAlert(fn) + items +
+      (ro ? '' : '<div class="btnrow">' + sbtn(fn, ic(I.check, 18, '#fff') + 'Save changes', 'btn-navy') + '<button type="button" class="btn btn-line" data-a="textundo" data-v="' + fn + '">Undo changes</button></div>') + '</form>');
+  }
+  function saveText(fn, group) {
+    var F = form(fn), T = A.cat.Text, changes = [];
+    T.rows.filter(function (r) { return groupOf(r.key) === group; }).forEach(function (r) {
+      var en = F.v['en_' + r._row], ms = F.v['ms_' + r._row];
+      if (String(en) !== String(r.en) || String(ms) !== String(r.ms)) changes.push({ row: r._row, match: matchOf('Text', r._row), values: { en: en, ms: ms } });
+    });
+    if (!changes.length) { toast('No changes to save.'); return; }
+    F.status = 'sending'; F.msg = ''; render();
+    call('textSave', { changes: changes }).then(function (out) { A.cat = out.tabs; delete A.forms[fn]; toast(changes.length + ' text(s) saved. The website updates within a minute or two.'); })
+      .catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); focus('#a-alert'); });
+  }
+
+  /* ---------------------------------------------------------------- Organisation chart */
+  var LEVELS = [['leader', 'Top leadership'], ['manager', 'Managers'], ['member', 'Members']];
+  function pageOrg(v) {
+    if (!A.cat && !A.catLoading && !A.error) setTimeout(loadCat, 0);
+    var head = topbar('Admin / Organisation Chart', 'Organisation Chart', '<a class="btn btn-line btn-sm" href="index.html#/about/chart" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'View on website</a>' + (P().edit ? '<a class="btn btn-red btn-sm" href="#/org/new">' + ic(I.plus, 16, '#fff') + 'Add member</a>' : ''));
+    if (A.error) return shell('org', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="catreload">Try again</button>');
+    if (!A.cat) return shell('org', head + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>');
+    if (!A.cat.Committee || A.cat.Committee.missing) return shell('org', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>The content Sheet has no "Committee" tab.</span></div>');
+    if (v.row) return shell('org', head + (P().edit ? catEdit('Committee', v.row) : viewOnly('edit the organisation chart')));
+    var rows = A.cat.Committee.rows.slice().sort(function (a, b) { return (parseFloat(a.order) || 999) - (parseFloat(b.order) || 999); }), ro = !P().edit;
+    var lv = LEVELS.concat(rows.some(function (r) { return !LEVELS.some(function (l) { return l[0] === r.level; }); }) ? [['', 'Other']] : []).map(function (L) {
+      var ms = rows.filter(function (r) { return L[0] ? r.level === L[0] : !LEVELS.some(function (l) { return l[0] === r.level; }); });
+      if (!ms.length && !L[0]) return '';
+      return '<section class="card a-blk"><div class="row-between"><h2>' + esc(L[1]) + '</h2><span class="muted">' + ms.length + (ms.length === 1 ? ' person' : ' people') + '</span></div>' + (ms.length ? '<div class="prod-grid">' + ms.map(function (r, i) {
+        return '<article class="card prod-card org-card' + (isShown(r) ? '' : ' hidden-prod') + '"><div class="pimg" style="width:72px;height:72px;border-radius:50%">' + (r.photo ? '<img src="' + esc(imgSrc(r.photo)) + '" alt="" style="object-fit:cover" onerror="this.style.display=\'none\'">' : ic(I.user || I.img, 30, '#8A97A6')) + '</div>' +
+          '<div class="pbody"><div class="row-between"><h3>' + esc(r.name_en || r.name_ms || '(no name)') + '</h3>' + (isShown(r) ? '' : O.chip('Hidden', 'grey')) + '</div><small>' + esc(r.role_en) + (r.role_ms ? ' · ' + esc(r.role_ms) : '') + '</small>' + (r.reports_to ? '<span class="muted">Reports to ' + esc(r.reports_to) + '</span>' : '') +
+          (ro ? '' : '<div class="btnrow"><a class="btn btn-navy btn-sm" href="#/org/' + r._row + '">Edit</a><button type="button" class="btn btn-line btn-sm" data-a="orgmove" data-row="' + r._row + '" data-dir="-1" aria-label="Move up"' + (rows.indexOf(r) === 0 ? ' disabled' : '') + '>' + ic(I.up2, 16) + '</button><button type="button" class="btn btn-line btn-sm" data-a="orgmove" data-row="' + r._row + '" data-dir="1" aria-label="Move down"' + (rows.indexOf(r) === rows.length - 1 ? ' disabled' : '') + '>' + ic(I.down, 16) + '</button>' +
+            '<button type="button" class="btn btn-line btn-sm danger-btn" data-a="catdel" data-tab="Committee" data-row="' + r._row + '">' + ic(I.trash, 16) + 'Delete</button></div>') + '</div></article>';
+      }).join('') + '</div>' : '<p class="muted">No one at this level yet.</p>') + '</section>';
+    }).join('');
+    return shell('org', head + (ro ? viewOnly('edit the organisation chart') : '') + '<div class="notice-wait">' + ic(I.info, 20, '#0E3A5C') + '<span>Shown on the About page in this order. Use the arrows to reorder. Changes save to the content Sheet (Committee tab).</span></div>' + lv);
+  }
+  function orgMove(btn) {
+    var rows = A.cat.Committee.rows.slice().sort(function (a, b) { return (parseFloat(a.order) || 999) - (parseFloat(b.order) || 999); });
+    var i = rows.findIndex(function (r) { return String(r._row) === btn.getAttribute('data-row'); }), j = i + parseInt(btn.getAttribute('data-dir'), 10);
+    if (i < 0 || j < 0 || j >= rows.length) return;
+    var a = rows[i], b = rows[j], oa = a.order || String(i + 1), ob = b.order || String(j + 1);
+    if (oa === ob) { oa = String(i + 1); ob = String(j + 1); }
+    btn.disabled = true;
+    call('catSave', { tab: 'Committee', row: a._row, values: { order: ob }, match: matchOf('Committee', a._row) }).then(function (out) {
+      A.cat = out.tabs; return call('catSave', { tab: 'Committee', row: b._row, values: { order: oa }, match: matchOf('Committee', b._row) });
+    }).then(function (out) { A.cat = out.tabs; toast('Order updated.'); }).catch(function (err) { btn.disabled = false; window.alert(errText(err)); A.cat = null; loadCat(); });
+  }
+
+  /* ---------------------------------------------------------------- Settings: tabs */
+  function settingsTabs(on) {
+    var t = [['orders', 'Order settings', '#/settings'], ['admins', 'Admins &amp; Access', '#/settings/admins'], ['account', 'My account', '#/settings/account']].filter(function (x) { return x[0] !== 'admins' || P().super; });
+    return '<div class="pills cat-tabs" role="tablist">' + t.map(function (x) { return '<a class="pill" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === on) + '" aria-pressed="' + (x[0] === on) + '">' + x[1] + '</a>'; }).join('') + '</div>';
+  }
+  function loadAdmins() {
+    A.admLoading = true; render();
+    call('adminsList').then(function (out) { A.admins = out.admins; A.admLoading = false; render(); }).catch(function (err) { A.admLoading = false; A.error = errText(err); render(); });
+  }
+  var PERMS = [['See the dashboard and orders', 1, 1, 1], ['Handle orders: review, quotations, invoices, payments, collection', 1, 1, 0], ['Edit catalogue, Pages &amp; Text, Organisation Chart', 1, 1, 0],
+    ['See MPP4U applications (IC numbers, family income)', 1, 2, 2], ['Decide MPP4U applications and edit the MPP4U page', 1, 2, 0], ['Order settings, Business Order Form', 1, 0, 0], ['Admins &amp; Access', 1, 0, 0]];
+  function pageAdmins() {
+    if (!P().super) return shell('settings', topbar('Admin / Settings', 'Settings') + settingsTabs('admins') + viewOnly('manage admins'));
+    if (!A.admins && !A.admLoading && !A.error) setTimeout(loadAdmins, 0);
+    var head = topbar('Admin / Settings', 'Settings') + settingsTabs('admins');
+    if (A.error) return shell('settings', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div>');
+    var temp = A.temp ? '<div class="form-alert" role="status" style="background:#E7F6EC;border-color:#9BD3AE;color:#134D2D">' + ic(I.key, 20, '#1C6B3F') + '<span><strong>Temporary password for ' + esc(A.temp.name) + ': <code class="temp">' + esc(A.temp.pw) + '</code></strong><br>' + (A.temp.mailed ? 'It was also emailed to them.' : '<b>The email could not be sent</b> – give it to them yourself.') + ' They must choose their own password when they first sign in. This is shown only once.</span></div>' : '';
+    var list = !A.admins ? '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading…</div>' : '<div class="card a-table"><div class="a-tools"><h2 style="font-size:18px;flex-grow:1">People with access</h2><span class="muted">' + A.admins.length + (A.admins.length === 1 ? ' person' : ' people') + ' · only Super Admins see this page</span></div>' +
+      (A.admins.length ? '<table class="otable"><thead><tr><th>Name</th><th>Role</th><th>MPP4U access</th><th>Status</th><th>Last sign-in</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + A.admins.map(function (a) {
+        var me = A.me && A.me.email && A.me.email.toLowerCase() === String(a.email).toLowerCase();
+        var st = a.status === 'disabled' ? O.chip('Disabled', 'grey') : a.status === 'must_change' ? O.chip('Must change password', 'action') : O.chip('Active', 'ok');
+        return '<tr><td data-l="Name"><strong>' + esc(a.name) + (me ? ' (you)' : '') + '</strong><small>' + esc(a.email) + '</small></td>' +
+          '<td data-l="Role"><select data-admrole="' + esc(a.email) + '" aria-label="Role for ' + esc(a.name) + '">' + ['super', 'editor', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (a.role === r ? ' selected' : '') + '>' + { super: 'Super Admin', editor: 'Editor', viewer: 'Viewer' }[r] + '</option>'; }).join('') + '</select></td>' +
+          '<td data-l="MPP4U access">' + (a.role === 'super' ? O.chip('Yes', 'ok') : '<label class="check" style="min-height:0"><input type="checkbox" data-admmpp="' + esc(a.email) + '"' + (a.mpp4u ? ' checked' : '') + '><span>' + (a.mpp4u ? 'Yes' : 'No') + '</span></label>') + '</td>' +
+          '<td data-l="Status">' + st + '</td><td data-l="Last sign-in">' + esc(a.lastLogin ? d(a.lastLogin) : 'Never') + '</td>' +
+          '<td class="go"><span class="btnrow" style="justify-content:flex-end"><button type="button" class="btn btn-line btn-sm" data-a="admreset" data-email="' + esc(a.email) + '">' + ic(I.key, 16) + 'Reset password</button>' +
+          (me ? '' : '<button type="button" class="btn btn-line btn-sm" data-a="admtoggle" data-email="' + esc(a.email) + '" data-dis="' + (a.status === 'disabled' ? '0' : '1') + '">' + (a.status === 'disabled' ? 'Enable' : 'Disable') + '</button>') + '</span></td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="empty">No admin accounts yet – add yourself first, as Super Admin.</p>') + '</div>';
+    var mark = function (v) { return v === 1 ? '<span style="color:#1C6B3F;font-weight:700">✓</span>' : v === 2 ? '<span class="ochip action">If ticked</span>' : '<span class="muted">–</span>'; };
+    var ptab = '<table class="otable static"><thead><tr><th>Permission</th><th>Super Admin</th><th>Editor</th><th>Viewer</th></tr></thead><tbody>' + PERMS.map(function (p) { return '<tr><td>' + p[0] + '</td><td>' + mark(p[1]) + '</td><td>' + mark(p[2]) + '</td><td>' + mark(p[3]) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var F = form('admnew'); if (!F.v.role) F.v.role = A.admins && !A.admins.length ? 'super' : 'editor';
+    var add = '<form class="card a-blk" data-af="admnew" novalidate><h2>Add an admin</h2>' + fAlert('admnew') + '<div class="fields" style="border:0;padding:0">' + field('admnew', 'name', 'Full name', inp('admnew', 'name', 'text', ' autocomplete="off"')) +
+      field('admnew', 'email', 'Email', inp('admnew', 'email', 'email', ' autocomplete="off"'), 'They sign in with this email.') +
+      field('admnew', 'role', 'Role', '<select id="af-admnew-role" data-f="admnew:role">' + ['super', 'editor', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (F.v.role === r ? ' selected' : '') + '>' + { super: 'Super Admin', editor: 'Editor', viewer: 'Viewer' }[r] + '</option>'; }).join('') + '</select>') +
+      '<div class="field"><span class="lbl">MPP4U access</span><label class="check"><input type="checkbox" data-a-yes="admnew:mpp4u"' + (F.v.mpp4u === 'yes' ? ' checked' : '') + '><span>Can see MPP4U applications</span></label></div></div>' +
+      '<div class="btnrow">' + sbtn('admnew', ic(I.mail, 18, '#fff') + 'Add admin', 'btn-red') + '</div><p class="muted" style="margin:0">They get a temporary password by email and choose their own the first time they sign in.</p></form>';
+    return shell('settings', head + temp + list + '<div class="track-grid" style="grid-template-columns:minmax(0,1fr) 420px">' + blk('What each role can do', ptab) + add + '</div>');
+  }
+  function pageAccount() {
+    var me = A.me || {}, F = form('pw');
+    var head = me.must ? '' : topbar('Admin / Settings', 'Settings') + settingsTabs('account');
+    var info = '<div class="stat3"><div>' + kv('Name', esc(me.name || A.name)) + '</div><div>' + kv('Email', esc(me.email || '– (shared password)')) + '</div><div>' + kv('Role', esc((me.roleLabel || '') + (me.mpp4u && me.role !== 'super' ? ' · MPP4U access' : ''))) + '</div></div>';
+    var formHtml = me.bootstrap ? '<p class="muted">You signed in with the shared password, so there is no account to change. Add yourself under <a href="#/settings/admins">Admins &amp; Access</a>.</p>'
+      : '<form class="stack" data-af="pw" style="gap:14px" novalidate>' + fAlert('pw') + '<div class="fields" style="border:0;padding:0">' + field('pw', 'current', me.must ? 'Temporary password' : 'Current password', inp('pw', 'current', 'password', ' autocomplete="current-password"')) + '<div></div>' +
+        field('pw', 'next', 'New password', inp('pw', 'next', 'password', ' autocomplete="new-password"'), 'At least 10 characters.') + field('pw', 'again', 'Repeat new password', inp('pw', 'again', 'password', ' autocomplete="new-password"')) + '</div><div class="btnrow">' + sbtn('pw', ic(I.lock, 18, '#fff') + (me.must ? 'Save my password' : 'Change password'), 'btn-navy') + '</div></form>';
+    if (me.must) return '<div class="a-login"><div class="card" style="width:min(560px,100%);padding:32px;display:flex;flex-direction:column;gap:18px"><div class="stack" style="gap:6px"><h1>Choose your password</h1><p>Welcome, ' + esc(me.name) + '. Before you start, replace the temporary password with your own.</p></div>' + formHtml.replace('<div></div>', '') + '<button type="button" class="linkbtn" data-a="signout" style="align-self:flex-start">Sign out</button></div></div>';
+    return shell('settings', head + '<div class="track-grid">' + blk('My account', info + '<h3 style="font-size:16px;margin-top:6px">Change password</h3>' + formHtml) + blk('Good to know', '<p class="muted" style="margin:0">Sessions end automatically after 6 hours. If you forget your password, ask a Super Admin to reset it.</p>') + '</div>');
   }
 
   /* ---------------------------------------------------------------- actions */
@@ -478,6 +658,27 @@
     else if (n === 'quote') act('quote', 'quote', function (F) { return { quoteNo: F.v.quoteNo, total: F.v.total, validUntil: F.v.validUntil }; }, 'Quotation sent to the student.', withPdf(['quoteNo', 'total']));
     else if (n === 'invoice') act('invoice', 'invoice', function (F) { return { invoiceNo: F.v.invoiceNo, amountDue: F.v.amountDue, dueDate: F.v.dueDate }; }, 'Invoice sent to the student.', withPdf(['invoiceNo', 'amountDue']));
     else if (n === 'notes') act('notes', 'save', function (F) { return { pic: F.v.pic, adminNotes: F.v.adminNotes }; }, 'Saved.');
+    else if (n.indexOf('text-') === 0) saveText(n, e.target.getAttribute('data-text'));
+    else if (n === 'admnew') {
+      var AF = form('admnew'), er = {};
+      if (!String(AF.v.name || '').trim()) er.name = 'Fill in this field.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(AF.v.email || '').trim())) er.email = 'Enter a valid email.';
+      AF.err = er; if (Object.keys(er).length) { AF.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
+      AF.status = 'sending'; AF.msg = ''; render();
+      call('adminSave', { isNew: true, name: AF.v.name, email: AF.v.email, role: AF.v.role || 'editor', mpp4u: AF.v.mpp4u === 'yes' }).then(function (out) {
+        A.admins = out.admins; A.temp = { name: out.forName, pw: out.temp, mailed: out.mailed }; delete A.forms.admnew; toast('Admin added.');
+      }).catch(function (err) { AF.status = 'idle'; AF.msg = errText(err); render(); });
+    }
+    else if (n === 'pw') {
+      var PF = form('pw'), pe = {};
+      if (!PF.v.current) pe.current = 'Fill in this field.';
+      if (String(PF.v.next || '').length < 10) pe.next = 'Use at least 10 characters.';
+      if (PF.v.next !== PF.v.again) pe.again = 'The passwords don\'t match.';
+      PF.err = pe; if (Object.keys(pe).length) { PF.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
+      PF.status = 'sending'; PF.msg = ''; render();
+      var wasMust = A.me && A.me.must; call('changePassword', { current: PF.v.current, next: PF.v.next }).then(function (out) { A.me = out.me; saveSess(); delete A.forms.pw; if (wasMust) location.hash = '#/'; toast('Password saved.'); })
+        .catch(function (err) { PF.status = 'idle'; PF.msg = errText(err); render(); });
+    }
     else if (n === 'winfo') {
       var WF = form('winfo'); WF.status = 'sending'; WF.msg = ''; render();
       var vals = {}; ['w_open', 'w_period', 'w_recipients', 'w_total', 'w_desc_en', 'w_desc_ms', 'w_elig_en', 'w_elig_ms'].forEach(function (k) { vals[k] = WF.v[k] == null ? '' : WF.v[k]; });
@@ -519,6 +720,18 @@
       var link = A.detail && A.detail.trackLink;
       var done = function () { toast('Student\'s private link copied. Share it only with the student.'); };
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy the link:', link); }); else window.prompt('Copy the link:', link);
+    }
+    else if (a === 'dashreload') { A.dash = null; loadDash(); }
+    else if (a === 'textundo') { delete A.forms[b.getAttribute('data-v')]; render(); }
+    else if (a === 'orgmove') orgMove(b);
+    else if (a === 'admreset' || a === 'admtoggle') {
+      var em = b.getAttribute('data-email'), adm = (A.admins || []).filter(function (x) { return x.email === em; })[0];
+      if (a === 'admtoggle' && b.getAttribute('data-dis') === '1' && !window.confirm('Disable ' + (adm ? adm.name : em) + '? They are signed out straight away.')) return;
+      if (a === 'admreset' && !window.confirm('Reset the password for ' + (adm ? adm.name : em) + '? They get a new temporary password by email.')) return;
+      b.disabled = true;
+      call(a === 'admreset' ? 'adminReset' : 'adminToggle', { email: em, disable: b.getAttribute('data-dis') === '1' }).then(function (out) {
+        A.admins = out.admins; if (out.temp) A.temp = { name: out.forName, pw: out.temp, mailed: out.mailed }; toast(a === 'admreset' ? 'Password reset.' : 'Saved.');
+      }).catch(function (err) { b.disabled = false; window.alert(errText(err)); });
     }
     else if (a === 'wreload') { A.wList = null; A.error = ''; loadW(); }
     else if (a === 'wfilter') { A.wFilter = b.getAttribute('data-v'); render(); }
@@ -571,6 +784,14 @@
   }
   document.addEventListener('change', function (e) {
     var t = e.target, fn = t.getAttribute && t.getAttribute('data-afile'); if (fn) setPdf(fn, t.files[0]);
+    var ar = t.getAttribute && (t.getAttribute('data-admrole') || t.getAttribute('data-admmpp'));
+    if (ar) {
+      var arow = (A.admins || []).filter(function (x) { return x.email === ar; })[0]; if (!arow) return;
+      var arole = t.getAttribute('data-admrole') ? t.value : arow.role, amp = t.getAttribute('data-admmpp') ? t.checked : arow.mpp4u;
+      t.disabled = true;
+      call('adminSave', { email: arow.email, name: arow.name, role: arole, mpp4u: amp }).then(function (out) { A.admins = out.admins; toast('Saved.'); }).catch(function (err) { window.alert(errText(err)); A.admins = null; loadAdmins(); });
+      return;
+    }
     var yes = t.getAttribute && t.getAttribute('data-a-yes'); if (yes) { var q = yes.split(':'); form(q[0]).v[q[1]] = t.checked ? 'yes' : 'no'; }
     var sel = t.tagName === 'SELECT' && t.getAttribute('data-f'); if (sel) { var s2 = sel.split(':'); form(s2[0]).v[s2[1]] = t.value; }
     var im = t.getAttribute && t.getAttribute('data-acat-img');
@@ -590,16 +811,19 @@
       if (type === 'drop' && e.dataTransfer.files[0]) setPdf(z.getAttribute('data-adrop'), e.dataTransfer.files[0]);
     });
   });
-  window.addEventListener('hashchange', function () { A.menu = false; A.error = ''; Object.keys(A.forms).forEach(function (k) { if (k.indexOf('cat-') === 0 && A.forms[k].status !== 'sending') delete A.forms[k]; }); var v = view(); if (v.v === 'list') { A.list = null; } render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', function () { A.menu = false; A.error = ''; Object.keys(A.forms).forEach(function (k) { if ((k.indexOf('cat-') === 0 || k.indexOf('text-') === 0) && A.forms[k].status !== 'sending') delete A.forms[k]; }); var v = view(); if (v.v === 'list') { A.list = null; } if (v.v === 'dash') { A.dash = null; } if (v.v !== 'settings') A.temp = null; render(); window.scrollTo(0, 0); });
 
   var lastView = '';
   function render() {
     var root = document.getElementById('admin');
     if (!A.session) { root.innerHTML = pageLogin(); document.title = 'Admin sign in – MPP Inc'; return; }
     var v = view();
-    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : v.v === 'catalogue' ? pageCatalogue(v) : v.v === 'mpp4u' ? pageW(v) : pageList();
-    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : v.v === 'catalogue' ? 'Catalogue' : v.v === 'mpp4u' ? (v.ref || 'MPP4U') : 'Orders') + ' – MPP Inc Admin';
-    var key = v.v + (v.ref || ''); if (key !== lastView) { lastView = key; var h = document.querySelector('.a-head h1'); if (h) { h.setAttribute('tabindex', '-1'); } }
+    if (A.me && A.me.must) { root.innerHTML = pageAccount(); document.title = 'Choose your password – MPP Inc Admin'; return; }
+    if (v.v === 'mpp4u' && !P().mpp4u) v = { v: 'dash' };
+    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? (v.tab === 'admins' ? pageAdmins() : v.tab === 'account' ? pageAccount() : pageSettings()) : v.v === 'catalogue' ? pageCatalogue(v) : v.v === 'mpp4u' ? pageW(v)
+      : v.v === 'pages' ? pagePages(v) : v.v === 'org' ? pageOrg(v) : v.v === 'list' ? pageList() : pageDash();
+    document.title = ({ order: v.ref, settings: 'Settings', catalogue: 'Catalogue', mpp4u: v.ref || 'MPP4U', pages: 'Pages & Text', org: 'Organisation Chart', list: 'Orders', dash: 'Dashboard' }[v.v] || 'Admin') + ' – MPP Inc Admin';
+    var key = v.v + (v.ref || v.tab || v.group || v.row || ''); if (key !== lastView) { lastView = key; var h = document.querySelector('.a-head h1'); if (h) { h.setAttribute('tabindex', '-1'); } }
   }
   render();
 })();
