@@ -60,6 +60,9 @@ body { background: var(--bg); }
 .pbody .btnrow { margin-top: 8px; gap: 8px; }
 .danger-btn { color: #A01D1D !important; border-color: #F0C4C4 !important; }
 .img-field { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.w-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.w-mini { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.otable.static td, .otable.static th { padding: 9px 12px; } .otable tr.sum td { background: var(--bg); font-weight: 700; }
 @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .admin { grid-template-columns: 1fr; }
@@ -73,5 +76,5 @@ body { background: var(--bg); }
   .otable tr { border-top: 1px solid var(--line); padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
   .otable td { border: 0; padding: 0; } .otable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
   .otable .go { grid-column: 1 / -1; text-align: left; } .otable .go .btn { width: 100%; }
-  .stat3.six { grid-template-columns: 1fr 1fr; }
+  .stat3.six { grid-template-columns: 1fr 1fr; } .w-pair { grid-template-columns: 1fr; }
 }

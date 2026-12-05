@@ -59,7 +59,10 @@ var COLS = {
     'paidTotal', 'balanceDue', 'closeReason', 'pic', 'adminNotes', 'lastReminder', 'folderId', 'bofFile'],
   Payments: ['id', 'ref', 'created', 'kind', 'amount', 'paidDate', 'fileId', 'fileName', 'status', 'checkedBy', 'checkedAt', 'note'],
   Activity: ['time', 'ref', 'who', 'action', 'detail', 'public'],
-  Settings: ['key', 'value', 'about']
+  Settings: ['key', 'value', 'about'],
+  Welfare: ['ref', 'token', 'created', 'updated', 'status', 'lang', 'name', 'matric', 'programme', 'semester', 'phone', 'email', 'marital', 'address',
+    'friendName', 'friendMatric', 'friendPhone', 'income', 'family', 'dependCost', 'expenses', 'parents', 'amount', 'purpose', 'docs', 'pdfFileId', 'folderId',
+    'approvedAmount', 'decisionNote', 'decidedBy', 'decidedAt']
 };
 var DEFAULT_SETTINGS = [
   ['collectPoint', 'MPP Inc Office, Student Centre, Sultan Azlan Shah Campus (KSAS), UPSI', 'Where students collect the Product Order Confirmation and their order'],
@@ -68,7 +71,15 @@ var DEFAULT_SETTINGS = [
   ['reviewTime_en', 'within a week', 'How long MPP Inc takes to review a request (English)'],
   ['reviewTime_ms', 'dalam tempoh seminggu', 'How long MPP Inc takes to review a request (Malay)'],
   ['quoteValidDays', '14', 'Days a quotation stays valid if the admin gives no date'],
-  ['reminderDays', '3', 'Days between email reminders for an unpaid balance']
+  ['reminderDays', '3', 'Days between email reminders for an unpaid balance'],
+  ['w_open', 'yes', 'MPP4U: applications open (yes/no)'],
+  ['w_period', '1 Januari hingga 3 Disember 2026', 'MPP4U: period of the figures'],
+  ['w_recipients', '48', 'MPP4U: total recipients'],
+  ['w_total', '14290.00', 'MPP4U: total amount (RM)'],
+  ['w_desc_en', 'MPP4U is the MPP Inc welfare programme for UPSI students. Apply online and the MPP welfare team will review your application.', 'MPP4U: short description (English)'],
+  ['w_desc_ms', 'MPP4U ialah program kebajikan MPP Inc untuk pelajar UPSI. Mohon dalam talian dan pasukan kebajikan MPP akan menyemak permohonan anda.', 'MPP4U: short description (Malay)'],
+  ['w_elig_en', '', 'MPP4U: who can apply, one per line (English)'],
+  ['w_elig_ms', '', 'MPP4U: who can apply, one per line (Malay)']
 ];
 
 /* ======================================================================= setup (run once) */
@@ -506,6 +517,233 @@ PUBLIC.login = function (b) {
   return { ok: true, session: tok, name: name };
 };
 
+/* ======================================================================= MPP4U (welfare) */
+var W_ST = { NEW: 'NEW', REVIEW: 'REVIEW', APPROVED: 'APPROVED', REJECTED: 'REJECTED' };
+var W_LISTS = {
+  income: { max: 10, fields: { source: 40, other: 120, amount: 0 } },
+  family: { max: 15, fields: { name: 120, ic: 20, age: 3, relation: 30, job: 80 } },
+  expenses: { max: 15, fields: { type: 40, other: 120, amount: 0 } },
+  parents: { max: 6, fields: { relation: 20, name: 120, ic: 20, phone: 30, job: 80, income: 0 } }
+};
+var W_LABEL = {
+  income: { sponsor: 'Penaja Biasiswa / Pinjaman', family: 'Sumbangan keluarga', work: 'Kerja sambilan', other: 'Lain-lain pendapatan' },
+  expenses: { food: 'Makanan', transport: 'Pengangkutan', rent: 'Sewa / yuran kolej', phone: 'Telefon / internet', study: 'Bahan pembelajaran', other: 'Lain-lain perbelanjaan' },
+  relation: { sibling: 'Adik-beradik', child: 'Anak', grandparent: 'Datuk / Nenek', other: 'Lain-lain', father: 'Bapa', mother: 'Ibu', guardian: 'Penjaga', spouse: 'Suami / Isteri' },
+  marital: { single: 'Belum berkahwin', married: 'Berkahwin', other: 'Lain-lain' }
+};
+
+function wCleanList_(name, arr) {
+  var spec = W_LISTS[name];
+  return (Array.isArray(arr) ? arr : []).slice(0, spec.max).map(function (r) {
+    var o = {};
+    Object.keys(spec.fields).forEach(function (k) { o[k] = spec.fields[k] ? str_(r && r[k], spec.fields[k]) : round_(num_(r && r[k])); });
+    return o;
+  });
+}
+function wSum_(list, k) { return round_(list.reduce(function (s, r) { return s + num_(r[k]); }, 0)); }
+function wFind_(ref) { ref = String(ref || '').trim().toUpperCase(); return ref ? rows_('Welfare').filter(function (w) { return w.ref === ref; })[0] || null : null; }
+function wAuth_(b) {
+  var w = wFind_(b.ref);
+  if (!w || !b.token || String(w.token) !== String(b.token)) fail_('This application link isn\'t valid. Use the link in your email.');
+  return w;
+}
+function wNextRef_() {
+  var prefix = 'MPP4U-' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyMM') + '-';
+  var n = rows_('Welfare').filter(function (w) { return String(w.ref).indexOf(prefix) === 0; }).length + 1;
+  return prefix + ('00' + n).slice(-3);
+}
+function wInfo_() {
+  var s = allSettings_();
+  return { open: !/^(no|false|0|closed)$/i.test(String(s.w_open || 'yes')), period: s.w_period, recipients: s.w_recipients, total: s.w_total,
+    desc_en: s.w_desc_en, desc_ms: s.w_desc_ms, elig_en: s.w_elig_en, elig_ms: s.w_elig_ms, maxFileMb: CONFIG.MAX_FILE_MB };
+}
+function wPublic_(w) {
+  return { ref: w.ref, status: w.status, created: iso_(w.created), name: w.name, amount: num_(w.amount), purpose: w.purpose,
+    docs: parseFiles_(w.docs).length, approvedAmount: w.status === W_ST.APPROVED ? num_(w.approvedAmount) : null,
+    note: w.status === W_ST.APPROVED || w.status === W_ST.REJECTED ? w.decisionNote : '', decidedAt: iso_(w.decidedAt) };
+}
+function wFull_(w) {
+  var o = {}; COLS.Welfare.forEach(function (k) { if (k !== 'token') o[k] = w[k] instanceof Date ? iso_(w[k]) : w[k]; });
+  ['income', 'family', 'expenses', 'parents'].forEach(function (k) { o[k] = parseFiles_(w[k]); });
+  o.docs = parseFiles_(w.docs);
+  return o;
+}
+function wTrackLink_(w) { return CONFIG.SITE_URL.replace(/\/?$/, '/') + '#/mpp4u/s/' + w.ref + '/' + w.token; }
+
+/* ---- PDF in the MPP Inc letterhead format ---- */
+function wLogo_() {
+  var c = CacheService.getScriptCache(), hit = c.get('pdf_logo');
+  if (hit) return hit;
+  try {
+    var res = UrlFetchApp.fetch(CONFIG.SITE_URL.replace(/\/?$/, '/') + 'assets/img/mppinc-logo-pdf.jpg', { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return '';
+    var b64 = 'data:image/jpeg;base64,' + Utilities.base64Encode(res.getContent());
+    if (b64.length < 95000) c.put('pdf_logo', b64, 21600);
+    return b64;
+  } catch (e) { return ''; }
+}
+function wPdfHtml_(w) {
+  var e = esc_, B = 'border:1.2px solid #000;';
+  function bar(t) { return '<div style="background:#BFD7EE;' + B + 'padding:4px 8px;font-weight:bold;font-size:11px;margin-top:12px">' + t + '</div>'; }
+  function line(k, v) { return '<tr><td style="width:170px;padding:3px 8px;font-size:10.5px">' + k + '</td><td style="width:10px;font-size:10.5px">:</td><td style="padding:3px 4px;font-size:10.5px;font-weight:bold;border-bottom:1px solid #000">' + e(v) + '</td></tr>'; }
+  function lines(rows) { return '<table style="width:100%;border-collapse:collapse">' + rows.join('') + '</table>'; }
+  function tbl(head, rows, foot) {
+    var h = '<tr>' + head.map(function (x) { return '<th style="' + B + 'padding:4px 6px;font-size:10px;text-align:left">' + x + '</th>'; }).join('') + '</tr>';
+    var r = rows.length ? rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td style="' + B + 'padding:4px 6px;font-size:10px">' + e(c) + '</td>'; }).join('') + '</tr>'; }).join('')
+      : '<tr><td colspan="' + head.length + '" style="' + B + 'padding:4px 6px;font-size:10px;color:#555">Tiada</td></tr>';
+    var f = foot ? '<tr><td colspan="' + (head.length - 1) + '" style="' + B + 'padding:4px 6px;font-size:10px;text-align:right;font-weight:bold">' + foot[0] + '</td><td style="' + B + 'padding:4px 6px;font-size:10px;font-weight:bold">' + foot[1] + '</td></tr>' : '';
+    return '<table style="width:100%;border-collapse:collapse">' + h + r + f + '</table>';
+  }
+  var inc = parseFiles_(w.income), fam = parseFiles_(w.family), exp = parseFiles_(w.expenses), par = parseFiles_(w.parents);
+  var L = W_LABEL, logo = wLogo_();
+  var decided = w.status === W_ST.APPROVED || w.status === W_ST.REJECTED;
+  var html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,Helvetica,sans-serif;color:#000;margin:0">' +
+    '<table style="width:100%"><tr><td style="width:55%;vertical-align:top">' + (logo ? '<img src="' + logo + '" style="width:230px">' : '<div style="font-size:26px;font-weight:bold;color:#0E3A5C">MPP INC</div>') + '</td>' +
+    '<td style="vertical-align:top;font-weight:bold;font-size:11px;line-height:1.5">PEJABAT MAJLIS PERWAKILAN PELAJAR<br>BANGUNAN PUSAT PELAJAR<br>KAMPUS SULTAN AZLAN SHAH<br>UNIVERSITI PENDIDIKAN SULTAN IDRIS<br>35900 TANJONG MALIM, PERAK.<br><br>' +
+    'NO. RUJUKAN : ' + e(w.ref) + '<br>TARIKH : ' + Utilities.formatDate(new Date(w.created), 'Asia/Kuala_Lumpur', 'dd/MM/yyyy') + '</td></tr></table>' +
+    '<div style="background:#BFD7EE;' + B + 'text-align:center;font-weight:bold;font-size:13px;padding:12px;margin-top:12px">BORANG PERMOHONAN BANTUAN MPP4U</div>' +
+    bar('1. MAKLUMAT PELAJAR') + lines([line('Nama', String(w.name).toUpperCase()), line('No. Matrik', w.matric), line('Program / Semester', w.programme + ' / ' + w.semester),
+      line('No. Telefon / E-mel', w.phone + ' / ' + w.email), line('Taraf Perkahwinan', L.marital[w.marital] || w.marital), line('Alamat', w.address),
+      line('Rakan UPSI dihubungi', w.friendName + (w.friendMatric ? ' (' + w.friendMatric + ')' : '') + ' · ' + w.friendPhone)]) +
+    bar('2. PUNCA PENDAPATAN') + tbl(['Punca Pendapatan', 'Jumlah Sebulan (RM)'], inc.map(function (r) { return [(L.income[r.source] || r.source) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(inc, 'amount'))]) +
+    bar('3. SENARAI AHLI KELUARGA (TANGGUNGAN)') + tbl(['Nama', 'No. Kad Pengenalan', 'Umur', 'Hubungan', 'Pekerjaan'], fam.map(function (r) { return [String(r.name).toUpperCase(), r.ic, r.age, L.relation[r.relation] || r.relation, r.job]; })) +
+    '<div style="font-size:10.5px;padding:4px 8px">Anggaran kos penyaraan ahli keluarga di bawah tanggungan sebulan: <b>RM ' + money_(w.dependCost) + '</b></div>' +
+    bar('4. PERBELANJAAN BULANAN') + tbl(['Perbelanjaan', 'Jumlah (RM)'], exp.map(function (r) { return [(L.expenses[r.type] || r.type) + (r.other ? ' – ' + r.other : ''), money_(r.amount)]; }), ['Jumlah (RM)', money_(wSum_(exp, 'amount'))]) +
+    bar('5. BUTIR DIRI IBU BAPA / PENJAGA / SUAMI / ISTERI') + tbl(['Hubungan', 'Nama', 'No. K/P', 'No. Tel', 'Pekerjaan', 'Pendapatan (RM)'], par.map(function (r) { return [L.relation[r.relation] || r.relation, String(r.name).toUpperCase(), r.ic, r.phone || '-', r.job || '-', money_(r.income)]; })) +
+    bar('6. PERMOHONAN') + lines([line('Jumlah bantuan diperlukan', 'RM ' + money_(w.amount)), line('Tujuan', w.purpose), line('Dokumen sokongan', parseFiles_(w.docs).length + ' fail dilampirkan')]) +
+    bar('7. AKUAN PEMOHON') + '<p style="font-size:10px;line-height:1.5;padding:4px 8px;margin:0">Saya dengan ini mengaku segala kenyataan dan maklumat yang diberikan di atas adalah benar dan saya faham bahawa pihak Universiti Pendidikan Sultan Idris (UPSI) berhak menolak dan menarik balik bantuan tabung dengan serta-merta sekiranya maklumat yang diberikan di atas adalah palsu atau tidak benar.</p>' +
+    '<div style="font-size:10px;padding:2px 8px">Diakui secara dalam talian oleh <b>' + e(String(w.name).toUpperCase()) + '</b> pada ' + Utilities.formatDate(new Date(w.created), 'Asia/Kuala_Lumpur', 'dd/MM/yyyy, hh:mm a') + '.</div>' +
+    bar('UNTUK KEGUNAAN PEJABAT MPP') + '<table style="width:100%;border-collapse:collapse"><tr><td style="' + B + 'padding:6px 8px;font-size:10px;width:50%">Keputusan: ' + (w.status === W_ST.APPROVED ? '<b>[X] Lulus</b> &nbsp; [ ] Tidak lulus' : w.status === W_ST.REJECTED ? '[ ] Lulus &nbsp; <b>[X] Tidak lulus</b>' : '[ ] Lulus &nbsp; [ ] Tidak lulus') + '</td>' +
+    '<td style="' + B + 'padding:6px 8px;font-size:10px">Jumlah diluluskan: ' + (w.status === W_ST.APPROVED ? '<b>RM ' + money_(w.approvedAmount) + '</b>' : 'RM ____________') + '</td></tr>' +
+    '<tr><td style="' + B + 'padding:6px 8px;font-size:10px">Catatan: ' + (decided ? e(w.decisionNote || '-') : '') + '</td><td style="' + B + 'padding:6px 8px;font-size:10px">Disemak oleh: ' + (decided ? e(w.decidedBy) + ', ' + Utilities.formatDate(new Date(w.decidedAt), 'Asia/Kuala_Lumpur', 'dd/MM/yyyy') : '') + '</td></tr>' +
+    '<tr><td style="' + B + 'padding:20px 8px 6px;font-size:10px">Tandatangan &amp; cop:</td><td style="' + B + 'padding:20px 8px 6px;font-size:10px">Tarikh:</td></tr></table></body></html>';
+  return html;
+}
+function wMakePdf_(w) {
+  var blob = Utilities.newBlob(wPdfHtml_(w), 'text/html', 'p.html').getAs('application/pdf').setName('Borang MPP4U ' + w.ref + ' – ' + String(w.name).slice(0, 40) + '.pdf');
+  var file = DriveApp.getFolderById(w.folderId).createFile(blob);
+  if (w.pdfFileId) { try { DriveApp.getFileById(w.pdfFileId).setTrashed(true); } catch (e) { /* already gone */ } }
+  return file;
+}
+
+function wMailStudent_(w, key) {
+  var ms = w.lang === 'ms';
+  var T = {
+    submitted: ms ? ['Permohonan MPP4U anda telah diterima', 'Terima kasih. MPP Inc telah menerima permohonan MPP4U anda. Pasukan kebajikan MPP akan menyemaknya dan memaklumkan keputusan melalui emel.']
+      : ['We received your MPP4U application', 'Thank you. MPP Inc has received your MPP4U application. The MPP welfare team will review it and email you the decision.'],
+    approved: ms ? ['Permohonan MPP4U anda diluluskan', 'Tahniah. Permohonan MPP4U anda telah diluluskan sebanyak RM ' + money_(w.approvedAmount) + '.']
+      : ['Your MPP4U application is approved', 'Your MPP4U application has been approved for RM ' + money_(w.approvedAmount) + '.'],
+    rejected: ms ? ['Keputusan permohonan MPP4U anda', 'Harap maaf, permohonan MPP4U anda tidak dapat diluluskan kali ini.']
+      : ['The decision on your MPP4U application', 'We\'re sorry, your MPP4U application could not be approved this time.']
+  }[key];
+  var lines = [T[1]];
+  if (key !== 'submitted' && w.decisionNote) lines.push((ms ? 'Catatan MPP: ' : 'Note from MPP: ') + w.decisionNote);
+  var link = wTrackLink_(w);
+  var hi = (ms ? 'Kepada ' : 'Dear ') + w.name + ',';
+  var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1E2B37;max-width:560px"><div style="border-top:4px solid #CC2323;background:#0E3A5C;color:#fff;padding:16px 20px;font-weight:bold">MPP4U · ' + esc_(w.ref) + '</div>' +
+    '<div style="padding:20px;border:1px solid #E1EBF0;border-top:0"><p>' + esc_(hi) + '</p>' + lines.map(function (l) { return '<p>' + esc_(l) + '</p>'; }).join('') +
+    '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#CC2323;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' + (ms ? 'Lihat permohonan saya' : 'View my application') + '</a></p><p style="color:#5A6B80;font-size:13px">MPP Inc, Universiti Pendidikan Sultan Idris</p></div></div>';
+  try { MailApp.sendEmail({ to: w.email, subject: T[0] + ' – ' + w.ref, body: hi + '\n\n' + lines.join('\n\n') + '\n\n' + link + '\n\nMPP Inc, UPSI', htmlBody: html, name: 'MPP Inc UPSI', replyTo: firstPic_() }); }
+  catch (err) { console.error('Welfare email failed', err); }
+}
+
+PUBLIC.wInfo = function () { return { ok: true, info: wInfo_() }; };
+PUBLIC.wSubmit = function (b) {
+  if (b.website) return { ok: true, ref: 'MPP4U-0000-000', token: 'x' };
+  if (!wInfo_().open) fail_('MPP4U applications are closed at the moment.');
+  var v = { name: str_(b.name, 120), matric: str_(b.matric, 30), programme: str_(b.programme, 160), semester: str_(b.semester, 20), phone: str_(b.phone, 30), email: str_(b.email, 120).toLowerCase(),
+    marital: str_(b.marital, 20), address: str_(b.address, 300), friendName: str_(b.friendName, 120), friendMatric: str_(b.friendMatric, 30), friendPhone: str_(b.friendPhone, 30),
+    dependCost: round_(num_(b.dependCost)), amount: round_(num_(b.amount)), purpose: str_(b.purpose, 1500), lang: b.lang === 'ms' ? 'ms' : 'en' };
+  ['name', 'matric', 'programme', 'semester', 'phone', 'email', 'marital', 'address', 'friendName', 'friendPhone', 'purpose'].forEach(function (k) { if (!v[k]) fail_('Fill in all required fields.'); });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) fail_('Enter a valid email.');
+  if (!(v.amount > 0)) fail_('Enter the amount of help you need.');
+  if (!b.declare) fail_('Tick the declaration.');
+  var lists = {}; Object.keys(W_LISTS).forEach(function (k) { lists[k] = wCleanList_(k, b[k]); });
+  if (!lists.expenses.length) fail_('Add at least one monthly expense.');
+  if (!lists.parents.length) fail_('Add at least one parent, guardian or spouse.');
+  var docs = (b.docs || []).slice(0, 3); docs.forEach(function (f) { checkFile_(f); });
+  if (tooMany_('w_' + v.email, 3) || tooMany_('w_all', 60)) fail_('Too many applications. Please try again in an hour.');
+  return locked_(function () {
+    var ref = wNextRef_(), now = new Date();
+    var folder = DriveApp.getFolderById(folderId_()).createFolder(ref + ' – ' + v.name);
+    var saved = docs.map(function (f, i) { var file = saveFile_(folder, f, 'Dokumen ' + (i + 1)); return { id: file.getId(), name: file.getName() }; });
+    var w = Object.assign(v, { ref: ref, token: 'w' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8), created: now, updated: now, status: W_ST.NEW,
+      income: JSON.stringify(lists.income), family: JSON.stringify(lists.family), expenses: JSON.stringify(lists.expenses), parents: JSON.stringify(lists.parents), docs: JSON.stringify(saved), folderId: folder.getId() });
+    var pdf = null; try { pdf = wMakePdf_(w); w.pdfFileId = pdf.getId(); } catch (err) { console.error('PDF failed', err); }
+    insert_('Welfare', w);
+    log_(ref, v.name, 'MPP4U application submitted', 'RM ' + money_(v.amount), true);
+    wMailStudent_(w, 'submitted');
+    if (CONFIG.NOTIFY_EMAILS) {
+      try {
+        MailApp.sendEmail({ to: CONFIG.NOTIFY_EMAILS, subject: '[MPP Inc] New MPP4U application ' + ref, name: 'MPP Inc order system', replyTo: v.email,
+          body: v.name + ' (' + v.matric + ') applied for MPP4U: RM ' + money_(v.amount) + '.\nPurpose: ' + v.purpose + '\n\nReview it: ' + CONFIG.SITE_URL.replace(/\/?$/, '/') + 'admin.html#/mpp4u/' + ref,
+          attachments: pdf ? [pdf.getBlob()] : [] });
+      } catch (err) { console.error('PIC email failed', err); }
+    }
+    return { ok: true, ref: ref, token: w.token };
+  });
+};
+PUBLIC.wStatus = function (b) { return { ok: true, app: wPublic_(wAuth_(b)) }; };
+PUBLIC.wPdf = function (b) { var w = wAuth_(b); if (!w.pdfFileId) fail_('The PDF isn\'t ready yet.'); return fileOut_(w.pdfFileId); };
+PUBLIC.wLookup = function (b) {
+  var email = str_(b.email, 120).toLowerCase();
+  if (tooMany_('wlook_' + email, 10)) fail_('Too many tries. Please wait an hour.');
+  var w = wFind_(b.ref);
+  if (!w || String(w.email).toLowerCase() !== email) fail_('We couldn\'t find an application with that reference number and email.');
+  return { ok: true, ref: w.ref, token: w.token };
+};
+
+ADMIN.wList = function () {
+  return { ok: true, apps: rows_('Welfare').map(function (w) { return { ref: w.ref, created: iso_(w.created), status: w.status, name: w.name, matric: w.matric, amount: num_(w.amount), approvedAmount: num_(w.approvedAmount) }; }).reverse(), info: wInfo_() };
+};
+ADMIN.wGet = function (b) {
+  var w = wFind_(b.ref); if (!w) fail_('Application not found.');
+  return { ok: true, app: wFull_(w), activity: rows_('Activity').filter(function (a) { return a.ref === w.ref; }).map(cleanRow_).reverse() };
+};
+ADMIN.wFile = function (b) {
+  var w = wFind_(b.ref); if (!w) fail_('Application not found.');
+  var ids = parseFiles_(w.docs).map(function (f) { return f.id; }).concat([w.pdfFileId]);
+  if (!b.fileId || ids.indexOf(b.fileId) < 0) fail_('File not found on this application.');
+  return fileOut_(b.fileId);
+};
+ADMIN.wDecide = function (b, who) {
+  return locked_(function () {
+    var w = wFind_(b.ref); if (!w) fail_('Application not found.');
+    var d = String(b.decision || ''), note = str_(b.note, 500);
+    if (d === 'review') {
+      if (w.status !== W_ST.NEW) fail_('Only new applications can be marked under review.');
+      setRow_('Welfare', w, { status: W_ST.REVIEW, updated: new Date() });
+      log_(w.ref, who, 'Marked under review', '', true);
+      return ADMIN.wGet(b);
+    }
+    if (w.status !== W_ST.NEW && w.status !== W_ST.REVIEW) fail_('This application already has a decision.');
+    if (d === 'approve') {
+      var amt = round_(num_(b.amount));
+      if (!(amt > 0)) fail_('Enter the amount approved.');
+      setRow_('Welfare', w, { status: W_ST.APPROVED, approvedAmount: amt, decisionNote: note, decidedBy: who, decidedAt: new Date(), updated: new Date() });
+      log_(w.ref, who, 'Approved', 'RM ' + money_(amt), true);
+    } else if (d === 'reject') {
+      if (!note) fail_('Give the student a reason.');
+      setRow_('Welfare', w, { status: W_ST.REJECTED, decisionNote: note, decidedBy: who, decidedAt: new Date(), updated: new Date() });
+      log_(w.ref, who, 'Not approved', note, true);
+    } else fail_('Unknown decision.');
+    try { var pdf = wMakePdf_(w); setRow_('Welfare', w, { pdfFileId: pdf.getId() }); } catch (err) { console.error('PDF failed', err); }
+    wMailStudent_(w, d === 'approve' ? 'approved' : 'rejected');
+    return ADMIN.wGet(b);
+  });
+};
+ADMIN.wPdfRebuild = function (b, who) {
+  var w = wFind_(b.ref); if (!w) fail_('Application not found.');
+  var pdf = wMakePdf_(w); setRow_('Welfare', w, { pdfFileId: pdf.getId() });
+  return ADMIN.wGet(b);
+};
+ADMIN.wInfoSave = function (b, who) {
+  var keys = ['w_open', 'w_period', 'w_recipients', 'w_total', 'w_desc_en', 'w_desc_ms', 'w_elig_en', 'w_elig_ms'], v = b.info || {};
+  keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(v, k)) setSetting_(k, str_(v[k], 2000), 'MPP4U page'); });
+  log_('', who, 'MPP4U page updated', '', false);
+  return { ok: true, info: wInfo_() };
+};
+
 /* ======================================================================= catalogue helpers */
 var CAT_TABS = ['Products', 'Jersey_Prices', 'Corporate_Prices', 'Add_ons'];
 function content_() {
@@ -713,16 +951,21 @@ function parseObj_(s) { try { return JSON.parse(s || '{}') || {}; } catch (e) { 
 /* Adds any new column (e.g. after an update) to the end of each tab's heading row. */
 function ensureHeaders_() {
   var cache = CacheService.getScriptCache();
-  if (cache.get('headers_ok_v2')) return;
+  if (cache.get('headers_ok_v3')) return;
   Object.keys(COLS).forEach(function (name) {
-    var sh = sheet_(name); if (!sh) return;
+    var sh = sheet_(name);
+    if (!sh) {
+      sh = db_().insertSheet(name); sh.appendRow(COLS[name]);
+      sh.getRange(1, 1, 1, COLS[name].length).setFontWeight('bold').setBackground('#0E3A5C').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
+      return;
+    }
     var lastCol = Math.max(1, sh.getLastColumn());
     var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
     COLS[name].forEach(function (c) {
       if (head.indexOf(c) < 0) { head.push(c); sh.getRange(1, head.length).setValue(c); }
     });
   });
-  cache.put('headers_ok_v2', '1', 21600);
+  cache.put('headers_ok_v3', '1', 21600);
 }
 function parseFiles_(s) { try { return JSON.parse(s || '[]'); } catch (e) { return []; } }
 

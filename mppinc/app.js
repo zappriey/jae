@@ -111,7 +111,7 @@
   var RINGS = '<svg class="rings" aria-hidden="true" width="520" height="420" viewBox="0 0 520 420" fill="none" style="right:-80px;top:-90px"><circle cx="260" cy="210" r="200" stroke="#52D1FA" stroke-width="1.5"/><circle cx="260" cy="210" r="140" stroke="#52D1FA" stroke-width="1.5"/><circle cx="260" cy="210" r="80" stroke="#fff" stroke-width="1.5"/></svg>';
 
   /* ------------------------------------------------------------ layout */
-  var NAV = [['home', 'home'], ['catalogue', 'catalogue'], ['about', 'about'], ['terms', 'terms']];
+  var NAV = [['home', 'home'], ['catalogue', 'catalogue'], ['mpp4u', 'mpp4u'], ['about', 'about'], ['terms', 'terms']];
   function header(cur) {
     var curNav = cur === 'quote' ? 'catalogue' : cur;
     var links = NAV.map(function (n) { return '<a href="' + href(n[0]) + '"' + (n[0] === curNav ? ' aria-current="page"' : '') + '>' + esc(L(n[1])) + '</a>'; }).join('');

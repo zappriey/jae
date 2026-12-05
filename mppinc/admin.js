@@ -16,6 +16,7 @@
     shirt: 'M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z',
     img: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
     plus: 'M12 5v14M5 12h14', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
+    heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z',
     check: 'M20 6L9 17l-5-5', x: 'M18 6L6 18M6 6l12 12', menu: 'M4 7h16M4 12h16M4 17h16', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v5M12 16.5v.5', back: 'M15 18l-6-6 6-6',
     link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0' };
 
@@ -24,6 +25,7 @@
     var p = parts();
     if (p[0] === 'o' && p[1]) return { v: 'order', ref: decodeURIComponent(p[1]) };
     if (p[0] === 'settings') return { v: 'settings' };
+    if (p[0] === 'mpp4u') return { v: 'mpp4u', ref: p[1] ? decodeURIComponent(p[1]) : '' };
     if (p[0] === 'catalogue') return { v: 'catalogue', tab: CAT[p[1]] ? p[1] : 'Products', row: p[2] || '' };
     return { v: 'list' };
   }
@@ -46,7 +48,7 @@
 
   /* ---------------------------------------------------------------- shell */
   function shell(active, body) {
-    var nav = [['list', '#/', I.inbox, 'Orders'], ['catalogue', '#/catalogue', I.shirt, 'Catalogue'], ['settings', '#/settings', I.cog, 'Order settings']];
+    var nav = [['list', '#/', I.inbox, 'Orders'], ['mpp4u', '#/mpp4u', I.heart, 'MPP4U'], ['catalogue', '#/catalogue', I.shirt, 'Catalogue'], ['settings', '#/settings', I.cog, 'Order settings']];
     var links = nav.map(function (n) { return '<a class="side-link" href="' + n[1] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[2]) + n[3] + '</a>'; }).join('') +
       '<a class="side-link" href="index.html" target="_blank" rel="noopener">' + ic(I.ext) + 'View website</a>';
     return '<div class="admin">' +
@@ -261,6 +263,90 @@
     return shell('settings', body);
   }
 
+  /* ---------------------------------------------------------------- MPP4U (welfare) */
+  var WST = { NEW: ['New', 'new'], REVIEW: ['Under review', 'action'], APPROVED: ['Approved', 'ok'], REJECTED: ['Not approved', 'grey'] };
+  var WLBL = { inc: { sponsor: 'Scholarship / loan sponsor', family: 'Family contribution', work: 'Part-time work', other: 'Other income' },
+    exp: { food: 'Food', transport: 'Transport', rent: 'Rent / college fees', phone: 'Phone / internet', study: 'Study materials', other: 'Other expenses' },
+    rel: { sibling: 'Sibling', child: 'Child', grandparent: 'Grandparent', other: 'Other', father: 'Father', mother: 'Mother', guardian: 'Guardian', spouse: 'Spouse' },
+    mar: { single: 'Single', married: 'Married', other: 'Other' } };
+  function loadW() {
+    A.wLoading = true; A.error = ''; render();
+    call('wList').then(function (out) { A.wList = out.apps; A.wInfo = out.info; A.wLoading = false; render(); }).catch(function (err) { A.wLoading = false; A.error = errText(err); render(); });
+  }
+  function wChip(a) { var s = WST[a.status] || [a.status, 'grey']; return O.chip(s[0] + (a.status === 'APPROVED' && a.approvedAmount ? ' · ' + rm(a.approvedAmount) : ''), s[1]); }
+  function pageW(v) {
+    if (v.ref) return pageWDetail(v.ref);
+    if (!A.wList && !A.wLoading && !A.error) setTimeout(loadW, 0);
+    var head = topbar('Admin / MPP4U', 'MPP4U applications', '<button type="button" class="btn btn-line btn-sm" data-a="wreload">Refresh</button><a class="btn btn-line btn-sm" href="index.html#/mpp4u" target="_blank" rel="noopener">' + ic(I.ext, 16) + 'View MPP4U page</a>');
+    if (A.error) return shell('mpp4u', head + '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div><button type="button" class="btn btn-line" data-a="wreload">Try again</button>');
+    if (!A.wList) return shell('mpp4u', head + '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading applications…</div>');
+    var all = A.wList, f = A.wFilter || 'open';
+    var approved = all.filter(function (a) { return a.status === 'APPROVED'; }).reduce(function (s, a) { return s + (Number(a.approvedAmount) || 0); }, 0);
+    var kpis = '<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + [['NEW', 'New applications', 'new'], ['REVIEW', 'Under review', 'action']].map(function (k) {
+      return '<button type="button" class="kpi ' + k[2] + '" data-a="wfilter" data-v="' + k[0] + '" aria-pressed="' + (f === k[0]) + '"><strong>' + all.filter(function (a) { return a.status === k[0]; }).length + '</strong><span>' + k[1] + '</span></button>'; }).join('') +
+      '<div class="kpi ok" style="cursor:default"><strong>' + rm(approved) + '</strong><span>Approved via the website</span></div><button type="button" class="kpi pay" data-a="wfilter" data-v="all" aria-pressed="' + (f === 'all') + '"><strong>' + all.length + '</strong><span>All applications</span></button></div>';
+    var tabs = '<div class="pills" role="group" aria-label="Show">' + [['open', 'Open'], ['all', 'All'], ['APPROVED', 'Approved'], ['REJECTED', 'Not approved']].map(function (t) { return '<button type="button" class="pill" data-a="wfilter" data-v="' + t[0] + '" aria-pressed="' + (f === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var q = (A.wq || '').toLowerCase();
+    var shown = all.filter(function (a) { return f === 'all' ? true : f === 'open' ? (a.status === 'NEW' || a.status === 'REVIEW') : a.status === f; })
+      .filter(function (a) { return !q || [a.ref, a.name, a.matric].join(' ').toLowerCase().indexOf(q) >= 0; });
+    var table = shown.length ? '<table class="otable"><thead><tr><th>Reference</th><th>Student</th><th>Requested</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>' + shown.map(function (a) {
+      var open = a.status === 'NEW' || a.status === 'REVIEW';
+      return '<tr><td data-l="Reference"><a href="#/mpp4u/' + encodeURIComponent(a.ref) + '"><strong>' + esc(a.ref) + '</strong></a><small>' + esc(d(a.created)) + '</small></td><td data-l="Student"><strong>' + esc(a.name) + '</strong><small>' + esc(a.matric) + '</small></td>' +
+        '<td data-l="Requested">' + rm(a.amount) + '</td><td data-l="Status">' + wChip(a) + '</td><td class="go"><a class="btn btn-sm ' + (open ? 'btn-navy' : 'btn-line') + '" href="#/mpp4u/' + encodeURIComponent(a.ref) + '">' + (open ? 'Review' : 'View') + '</a></td></tr>';
+    }).join('') + '</tbody></table>' : '<p class="empty">' + (all.length ? 'No applications match.' : 'No applications yet. Applications from the MPP4U page appear here.') + '</p>';
+    var F = form('winfo'), i = A.wInfo || {};
+    if (!F.v._init) { F.v = { _init: true, w_open: i.open === false ? 'no' : 'yes', w_period: i.period || '', w_recipients: i.recipients || '', w_total: i.total || '', w_desc_en: i.desc_en || '', w_desc_ms: i.desc_ms || '', w_elig_en: i.elig_en || '', w_elig_ms: i.elig_ms || '' }; }
+    var content = '<section class="card a-blk"><div class="row-between"><div><h2>MPP4U page content</h2><span class="muted">Shown on the public MPP4U page. Update the figures whenever MPP4U gives out help.</span></div></div>' +
+      '<form data-af="winfo" class="stack" style="gap:16px" novalidate>' + fAlert('winfo') + '<div class="fields three">' + field('winfo', 'w_period', 'Figures period', inp('winfo', 'w_period', 'text', ' placeholder="1 Januari hingga 3 Disember 2026"')) +
+      field('winfo', 'w_recipients', 'Total recipients (students)', inp('winfo', 'w_recipients', 'number', ' min="0" step="1"')) + field('winfo', 'w_total', 'Total amount (RM)', inp('winfo', 'w_total', 'number', ' min="0" step="0.01"')) + '</div>' +
+      '<div class="fields">' + field('winfo', 'w_desc_en', 'Short description (English)', area('winfo', 'w_desc_en', 3)) + field('winfo', 'w_desc_ms', 'Short description (Malay)', area('winfo', 'w_desc_ms', 3)) +
+      field('winfo', 'w_elig_en', 'Who can apply – English (one per line)', area('winfo', 'w_elig_en', 3, 'Leave empty to hide this list')) + field('winfo', 'w_elig_ms', 'Who can apply – Malay (one per line)', area('winfo', 'w_elig_ms', 3)) + '</div>' +
+      '<label class="check"><input type="checkbox" data-a-yes="winfo:w_open"' + (F.v.w_open !== 'no' ? ' checked' : '') + '><span>Applications are open (untick to close the form, e.g. between rounds)</span></label>' +
+      '<div class="btnrow">' + sbtn('winfo', ic(I.check, 18, '#fff') + 'Save page content', 'btn-navy') + '</div></form></section>';
+    return shell('mpp4u', head + kpis + '<div class="card a-table"><div class="a-tools">' + tabs + '<label class="sr-only" for="w-search">Search</label><input id="w-search" class="a-search" type="search" placeholder="Search name, matric or reference" value="' + esc(A.wq || '') + '" data-w-search></div>' + table + '</div>' + content);
+  }
+  function wTable(head, rows, total) {
+    return '<div class="w-mini"><table class="otable static"><thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c, j) { return '<td data-l="' + esc(head[j]) + '">' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + head.length + '" class="muted">None</td></tr>') +
+      (total ? '<tr class="sum"><td colspan="' + (head.length - 1) + '" style="text-align:right">Total</td><td>' + total + '</td></tr>' : '') + '</tbody></table></div>';
+  }
+  function sum(list, k) { return list.reduce(function (s, r) { return s + (Number(r[k]) || 0); }, 0); }
+  function pageWDetail(ref) {
+    var D = A.wDetail;
+    if (!D || D.app.ref !== ref) {
+      if (!A.wLoading && !A.error) { A.wLoading = true; setTimeout(function () { call('wGet', { ref: ref }).then(function (out) { A.wDetail = out; A.wLoading = false; render(); }).catch(function (err) { A.wLoading = false; A.error = errText(err); render(); }); }, 0); }
+      return shell('mpp4u', topbar('<a href="#/mpp4u">MPP4U</a> / ' + esc(ref), esc(ref)) + (A.error ? '<div class="form-alert" role="alert">' + ic(I.info, 20, '#B3261E') + '<span>' + esc(A.error) + '</span></div>' : '<div class="card load-card"><span class="spin dark" aria-hidden="true"></span>Loading application…</div>'));
+    }
+    var a = D.app, open = a.status === 'NEW' || a.status === 'REVIEW', inc = a.income || [], exp = a.expenses || [], fam = a.family || [], par = a.parents || [];
+    var F = form('wdec'); if (F.v.ref !== a.ref) F.v = { ref: a.ref, amount: Number(a.amount).toFixed(2), note: '' };
+    var hh = sum(par, 'income');
+    var decision = open ? blk('Decision', '<div class="stat3"><div>' + kv('Requested', '<span class="big">' + rm(a.amount) + '</span>') + '</div><div>' + kv('Parents / guardian income', rm(hh) + ' / month') + '</div><div>' + kv('Student income − expenses', rm(sum(inc, 'amount')) + ' − ' + rm(sum(exp, 'amount'))) + '</div></div>' +
+        fAlert('wdec') + '<div class="fields" style="grid-template-columns:220px minmax(0,1fr)">' + field('wdec', 'amount', 'Amount approved (RM)', inp('wdec', 'amount', 'number', ' min="0" step="0.01"')) + field('wdec', 'note', 'Note to the student', area('wdec', 'note', 2, 'Required if not approved; e.g. how and when the help is given')) + '</div>' +
+        '<div class="btnrow">' + sbtn('wdec', ic(I.check, 18, '#fff') + 'Approve', 'btn-navy', 'wapprove') + sbtn('wdec', 'Not approved', 'btn-line', 'wreject') + (a.status === 'NEW' ? '<button type="button" class="btn btn-line" data-a="wreview">Mark under review</button>' : '') + '</div>', 'next')
+      : blk('Decision: ' + esc((WST[a.status] || [a.status])[0]), (a.status === 'APPROVED' ? kv('Amount approved', '<span class="big" style="color:#1C6B3F !important">' + rm(a.approvedAmount) + '</span>') : '') + (a.decisionNote ? kv('Note to the student', esc(a.decisionNote)) : '') + kv('Decided by', esc(a.decidedBy) + ' · ' + esc(d(a.decidedAt))));
+    var acts = (D.activity || []).map(function (x) { return '<li><span class="adot"></span><span class="at"><strong>' + esc(x.action) + '</strong><small>' + esc(x.who) + (x.detail ? ' · ' + esc(x.detail) : '') + '</small></span><span class="aw">' + esc(d(x.time)) + '</span></li>'; }).join('');
+    var body = topbar('<a href="#/mpp4u">MPP4U</a> / ' + esc(a.ref), esc(a.ref) + ' ' + wChip(a), '<button type="button" class="btn btn-line btn-sm" data-a="wpdf" data-id="' + esc(a.pdfFileId || '') + '">' + ic(I.doc, 16) + 'Download PDF</button>') +
+      '<div class="track-grid"><div class="stack" style="gap:20px">' + decision +
+      blk('1. Student details', '<div class="stat3 six">' + [['Name', a.name], ['Matric no.', a.matric], ['Programme / semester', a.programme + ' / ' + a.semester], ['Phone', a.phone], ['Email', a.email], ['Marital status', WLBL.mar[a.marital] || a.marital]].map(function (x) { return '<div>' + kv(x[0], esc(x[1])) + '</div>'; }).join('') + '</div>' +
+        kv('Home address', esc(a.address)) + kv('UPSI friend', esc(a.friendName) + (a.friendMatric ? ' (' + esc(a.friendMatric) + ')' : '') + ' · ' + esc(a.friendPhone))) +
+      blk('2. Income · 4. Expenses', '<div class="w-pair">' + wTable(['Source', 'RM / month'], inc.map(function (r) { return [(WLBL.inc[r.source] || r.source) + (r.other ? ' – ' + r.other : ''), O.money(r.amount)]; }), O.money(sum(inc, 'amount'))) +
+        wTable(['Expense', 'RM'], exp.map(function (r) { return [(WLBL.exp[r.type] || r.type) + (r.other ? ' – ' + r.other : ''), O.money(r.amount)]; }), O.money(sum(exp, 'amount'))) + '</div>') +
+      blk('3. Family members (dependants)', wTable(['Name', 'IC no.', 'Age', 'Relationship', 'Job / school'], fam.map(function (r) { return [r.name, r.ic, r.age, WLBL.rel[r.relation] || r.relation, r.job]; })) + '<span class="muted">Estimated cost of supporting dependants: ' + rm(a.dependCost || 0) + ' / month</span>') +
+      blk('5. Parents / guardian / spouse', wTable(['Relationship', 'Name', 'IC no.', 'Phone', 'Job', 'Income (RM)'], par.map(function (r) { return [WLBL.rel[r.relation] || r.relation, r.name, r.ic, r.phone || '–', r.job || '–', O.money(r.income)]; }))) +
+      blk('6. Application', kv('Amount requested', rm(a.amount)) + kv('Purpose', esc(a.purpose)) + ((a.docs || []).length ? '<div class="btnrow">' + a.docs.map(function (f) { return '<button type="button" class="btn btn-line btn-sm" data-a="wfile" data-id="' + esc(f.id) + '">' + ic(I.doc, 16) + esc(f.name) + '</button>'; }).join('') + '</div>' : '<span class="muted">No supporting documents.</span>')) +
+      '</div><aside class="stack" style="gap:20px">' + blk('Application PDF', '<p class="muted" style="margin:0">Created automatically in the MPP Inc letterhead format and saved with the application in Drive. It updates with the decision.</p><button type="button" class="btn btn-navy" data-a="wpdf" data-id="' + esc(a.pdfFileId || '') + '" style="justify-content:center">' + ic(I.doc, 18, '#fff') + 'Download PDF</button>' +
+        (a.pdfFileId ? '' : '<button type="button" class="btn btn-line btn-sm" data-a="wpdfbuild">Create the PDF</button>')) +
+      blk('Activity', acts ? '<ol class="acts">' + acts + '</ol>' : '<p class="muted">No activity yet.</p>') + '</aside></div>';
+    return shell('mpp4u', body);
+  }
+  function wAct(action, payload, okMsg, validate) {
+    var F = form('wdec'); F.err = validate ? validate(F) : {};
+    if (Object.keys(F.err).length) { F.msg = 'Check the highlighted fields.'; render(); focus('[aria-invalid="true"]'); return; }
+    F.status = 'sending'; F.msg = ''; render();
+    call('wDecide', Object.assign({ ref: A.wDetail.app.ref }, payload(F))).then(function (out) { A.wDetail = out; A.wList = null; delete A.forms.wdec; toast(okMsg); })
+      .catch(function (err) { F.status = 'idle'; F.msg = errText(err); render(); focus('#a-alert'); });
+  }
+
   /* ---------------------------------------------------------------- catalogue (content Sheet) */
   var CAT = {
     Products: { title: 'Products', add: 'Add product', note: 'The products shown in the Catalogue. Lower "order" numbers show first.', cols: [
@@ -394,6 +480,11 @@
     else if (n === 'quote') act('quote', 'quote', function (F) { return { quoteNo: F.v.quoteNo, total: F.v.total, validUntil: F.v.validUntil }; }, 'Quotation sent to the student.', withPdf(['quoteNo', 'total']));
     else if (n === 'invoice') act('invoice', 'invoice', function (F) { return { invoiceNo: F.v.invoiceNo, amountDue: F.v.amountDue, dueDate: F.v.dueDate }; }, 'Invoice sent to the student.', withPdf(['invoiceNo', 'amountDue']));
     else if (n === 'notes') act('notes', 'save', function (F) { return { pic: F.v.pic, adminNotes: F.v.adminNotes }; }, 'Saved.');
+    else if (n === 'winfo') {
+      var WF = form('winfo'); WF.status = 'sending'; WF.msg = ''; render();
+      var vals = {}; ['w_open', 'w_period', 'w_recipients', 'w_total', 'w_desc_en', 'w_desc_ms', 'w_elig_en', 'w_elig_ms'].forEach(function (k) { vals[k] = WF.v[k] == null ? '' : WF.v[k]; });
+      call('wInfoSave', { info: vals }).then(function (out) { A.wInfo = out.info; delete A.forms.winfo; toast('MPP4U page updated. It shows on the website straight away.'); }).catch(function (err) { WF.status = 'idle'; WF.msg = errText(err); render(); });
+    }
     else if (n.indexOf('cat-') === 0) { var ct = e.target.getAttribute('data-cat').split(':'); saveCat(n, ct[0], ct[1]); }
     else if (n === 'bofup') {
       var B = form('bofup');
@@ -430,6 +521,18 @@
       var done = function () { toast('Student\'s private link copied. Share it only with the student.'); };
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy the link:', link); }); else window.prompt('Copy the link:', link);
     }
+    else if (a === 'wreload') { A.wList = null; A.error = ''; loadW(); }
+    else if (a === 'wfilter') { A.wFilter = b.getAttribute('data-v'); render(); }
+    else if (a === 'wreview') { var R = form('wdec'); R.status = 'sending'; render(); call('wDecide', { ref: A.wDetail.app.ref, decision: 'review' }).then(function (out) { A.wDetail = out; A.wList = null; delete A.forms.wdec; toast('Marked under review.'); }).catch(function (err) { R.status = 'idle'; R.msg = errText(err); render(); }); }
+    else if (a === 'wapprove') wAct('wDecide', function (F) { return { decision: 'approve', amount: F.v.amount, note: F.v.note || '' }; }, 'Approved. The student has been emailed.', function (F) { return parseFloat(F.v.amount) > 0 ? {} : { amount: 'Enter the amount approved.' }; });
+    else if (a === 'wreject') wAct('wDecide', function (F) { return { decision: 'reject', note: F.v.note }; }, 'Marked as not approved. The student has been emailed.', function (F) { return String(F.v.note || '').trim() ? {} : { note: 'Give the student a reason.' }; });
+    else if (a === 'wpdfbuild') { b.disabled = true; call('wPdfRebuild', { ref: A.wDetail.app.ref }).then(function (out) { A.wDetail = out; toast('PDF created.'); }).catch(function (err) { b.disabled = false; window.alert(errText(err)); }); }
+    else if (a === 'wpdf' || a === 'wfile') {
+      var fid = b.getAttribute('data-id'); if (!fid) { window.alert('The PDF isn\'t ready yet. Press "Create the PDF".'); return; }
+      var ww = null; try { ww = window.open('', '_blank'); if (ww) ww.document.write('<p style="font-family:sans-serif;padding:24px">Opening…</p>'); } catch (x) { ww = null; }
+      var lbl = b.innerHTML; b.disabled = true; b.textContent = 'Opening…';
+      call('wFile', { ref: A.wDetail.app.ref, fileId: fid }).then(function (out) { O.openFile(out, ww); }).catch(function (err) { if (ww) ww.close(); window.alert(errText(err)); }).then(function () { b.disabled = false; b.innerHTML = lbl; });
+    }
     else if (a === 'catreload') { A.cat = null; A.error = ''; loadCat(); }
     else if (a === 'catshow') {
       var row = b.getAttribute('data-row'), r = catRow('Products', row); b.disabled = true;
@@ -456,6 +559,7 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.hasAttribute && t.hasAttribute('data-w-search')) { A.wq = t.value; var wp = t.selectionStart; render(); var ws = document.getElementById('w-search'); if (ws) { ws.focus(); ws.setSelectionRange(wp, wp); } return; }
     if (t.hasAttribute && t.hasAttribute('data-a-search')) { A.q = t.value; var pos = t.selectionStart; render(); var s = document.getElementById('a-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } return; }
     var spec = t.getAttribute && t.getAttribute('data-f'); if (!spec || t.tagName === 'BUTTON') return;
     var p = spec.split(':'), F = form(p[0]); F.v[p[1]] = t.value;
@@ -494,8 +598,8 @@
     var root = document.getElementById('admin');
     if (!A.session) { root.innerHTML = pageLogin(); document.title = 'Admin sign in – MPP Inc'; return; }
     var v = view();
-    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : v.v === 'catalogue' ? pageCatalogue(v) : pageList();
-    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : v.v === 'catalogue' ? 'Catalogue' : 'Orders') + ' – MPP Inc Admin';
+    root.innerHTML = v.v === 'order' ? pageOrder(v.ref) : v.v === 'settings' ? pageSettings() : v.v === 'catalogue' ? pageCatalogue(v) : v.v === 'mpp4u' ? pageW(v) : pageList();
+    document.title = (v.v === 'order' ? v.ref : v.v === 'settings' ? 'Order settings' : v.v === 'catalogue' ? 'Catalogue' : v.v === 'mpp4u' ? (v.ref || 'MPP4U') : 'Orders') + ' – MPP Inc Admin';
     var key = v.v + (v.ref || ''); if (key !== lastView) { lastView = key; var h = document.querySelector('.a-head h1'); if (h) { h.setAttribute('tabindex', '-1'); } }
   }
   render();

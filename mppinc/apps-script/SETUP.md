@@ -71,3 +71,10 @@ Use a Google account that MPP Inc owns (not a personal account), so it can be ha
 - **Email quota:** a free Gmail account can send about 100 emails a day (each order uses roughly 8–10 over its life). For more, use a Google Workspace account.
 - **Personal data:** the Sheet and folder hold names, phone numbers and payment records. Keep them shared with PICs only and agree how long to keep them (for example, delete orders older than two sessions).
 - **Handover:** transfer ownership of the Sheet, the folder and the script to the next committee, set a new admin password, and update `NOTIFY_EMAILS`.
+
+## MPP4U (welfare)
+
+- Students apply on the website's **MPP4U** page. Each application is saved in the private Sheet's **Welfare** tab, with its supporting documents and a PDF (MPP Inc letterhead format, in Malay) in its own Drive sub-folder. The PICs get an email with the PDF attached.
+- Admins review it under **Admin → MPP4U**: approve with an amount or mark as not approved with a reason. The student is emailed and can see the decision on their private page. The PDF is updated with the decision.
+- The figures on the MPP4U page (period, recipients, total), the description, "who can apply", and the open/closed switch are edited in **Admin → MPP4U → MPP4U page content**.
+- The PDF uses `assets/img/mppinc-logo-pdf.jpg` from the website (`SITE_URL`). The first time, Google asks you to allow the script to "connect to an external service" – that is only to fetch this logo.
