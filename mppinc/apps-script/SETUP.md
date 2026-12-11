@@ -97,7 +97,7 @@ Super Admins can reset a password (a new temporary password is emailed) and disa
 
 ## MPP4U (welfare)
 
-- Students apply on the website's **MPP4U** page. Each application is saved in the private Sheet's **Welfare** tab, with its supporting documents and a PDF (MPP Inc letterhead format, in Malay) in its own Drive sub-folder. The PICs get an email with the PDF attached.
+- Students apply on the website's **MPP4U** page. Each application is saved in the private Sheet's **Welfare** tab, with the student's bank statement (required) and a PDF (MPP Inc letterhead format, in Malay) in its own Drive sub-folder. The PICs get an email with the PDF attached.
 - Admins review it under **Admin → MPP4U**: approve with an amount or mark as not approved with a reason. The student is emailed and can see the decision on their private page. The PDF is updated with the decision.
 - The figures on the MPP4U page (period, recipients, total), the description, "who can apply", and the open/closed switch are edited in **Admin → MPP4U → MPP4U page content**.
 - The PDF uses `assets/img/mppinc-logo-pdf.jpg` from the website (`SITE_URL`). The first time, Google asks you to allow the script to "connect to an external service" – that is only to fetch this logo.

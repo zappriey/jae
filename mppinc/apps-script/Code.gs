@@ -823,7 +823,7 @@ function wMakePdf_(w) {
   bar('5. BUTIR DIRI IBU BAPA / PENJAGA / SUAMI / ISTERI');
   data(['Hubungan', 'Nama', 'No. K/P', 'No. Tel', 'Pekerjaan', 'Pendapatan (RM)'], par.map(function (r) { return [L.relation[r.relation] || r.relation, String(r.name).toUpperCase(), r.ic, r.phone || '-', r.job || '-', money_(r.income)]; }));
   bar('6. PERMOHONAN');
-  lines([['Jumlah bantuan diperlukan', 'RM ' + money_(w.amount)], ['Tujuan', w.purpose], ['Dokumen sokongan', parseFiles_(w.docs).length + ' fail dilampirkan']]);
+  lines([['Jumlah bantuan diperlukan', 'RM ' + money_(w.amount)], ['Tujuan', w.purpose], ['Penyata bank', parseFiles_(w.docs).length + ' fail dilampirkan']]);
   bar('7. AKUAN PEMOHON');
   var decl = table([['Saya dengan ini mengaku segala kenyataan dan maklumat yang diberikan di atas adalah benar dan saya faham bahawa pihak Universiti Pendidikan Sultan Idris (UPSI) berhak menolak dan menarik balik bantuan tabung dengan serta-merta sekiranya maklumat yang diberikan di atas adalah palsu atau tidak benar.\nDiakui secara dalam talian oleh ' + String(w.name).toUpperCase() + ' pada ' + Utilities.formatDate(created, tz, 'dd/MM/yyyy, hh:mm a') + '.']], { border: 0, widths: [W], size: 8 });
   bar('UNTUK KEGUNAAN PEJABAT MPP');
@@ -881,12 +881,14 @@ PUBLIC.wSubmit = function (b) {
   var lists = {}; Object.keys(W_LISTS).forEach(function (k) { lists[k] = wCleanList_(k, b[k]); });
   if (!lists.expenses.length) fail_('Add at least one monthly expense.');
   if (!lists.parents.length) fail_('Add at least one parent, guardian or spouse.');
-  var docs = (b.docs || []).slice(0, 3); docs.forEach(function (f) { checkFile_(f); });
+  var docs = (b.docs || []).slice(0, 3);
+  if (!docs.length) fail_('Attach your bank statement.');
+  docs.forEach(function (f) { checkFile_(f); });
   if (tooMany_('w_' + v.email, 3) || tooMany_('w_all', 60)) fail_('Too many applications. Please try again in an hour.');
   return locked_(function () {
     var ref = wNextRef_(), now = new Date();
     var folder = DriveApp.getFolderById(folderId_()).createFolder(ref + ' – ' + v.name);
-    var saved = docs.map(function (f, i) { var file = saveFile_(folder, f, 'Dokumen ' + (i + 1)); return { id: file.getId(), name: file.getName() }; });
+    var saved = docs.map(function (f, i) { var file = saveFile_(folder, f, 'Penyata bank' + (docs.length > 1 ? ' ' + (i + 1) : '')); return { id: file.getId(), name: file.getName() }; });
     var w = Object.assign(v, { ref: ref, token: 'w' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8), created: now, updated: now, status: W_ST.NEW,
       income: JSON.stringify(lists.income), family: JSON.stringify(lists.family), expenses: JSON.stringify(lists.expenses), parents: JSON.stringify(lists.parents), docs: JSON.stringify(saved), folderId: folder.getId() });
     var pdf = null; try { pdf = wMakePdf_(w); w.pdfFileId = pdf.getId(); } catch (err) { console.error('PDF failed', err); }

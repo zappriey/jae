@@ -9,7 +9,7 @@
     en: {
       mpp4u: 'MPP4U', wEyebrow: 'MPP INC WELFARE', wApply: 'Apply for MPP4U', wHow: 'How it works', wData: 'DATA MPP4U', wHelped: 'students helped', wTotal: 'total assistance given', wUpdated: 'Figures updated by MPP Inc.',
       wAbout: 'ABOUT MPP4U', wAboutH: 'Helping students when it matters', wWho: 'Who can apply', wReady: 'Have these ready',
-      wReady1: "Your family members' names, IC numbers and jobs", wReady2: 'Your monthly income and expenses', wReady3: 'Supporting documents if you have them (optional) – e.g. IC, income slip',
+      wReady1: "Your family members' names, IC numbers and jobs", wReady2: 'Your monthly income and expenses', wReady3: 'Your bank statement (PDF, JPG or PNG)',
       wS1: 'Apply online', wS1d: 'Fill in the MPP4U form with your family and income details.', wS2: 'MPP review', wS2d: 'The MPP welfare team checks your application.',
       wS3: 'Decision', wS3d: 'You get an email and can see the result on your private page.', wS4: 'Assistance', wS4d: 'Approved help is arranged by MPP Inc.',
       wPrivate: 'Your details are private and only seen by the MPP welfare team.', wClosed: 'Applications are closed at the moment. Please check again later.', wAlready: 'Already applied? Check your application',
@@ -24,7 +24,7 @@
       wExpense: 'Expense', wAmountRm: 'Amount (RM)', wAddExpense: 'Add expense',
       exp_food: 'Food', exp_transport: 'Transport', exp_rent: 'Rent / college fees', exp_phone: 'Phone / internet', exp_study: 'Study materials', exp_other: 'Other expenses',
       wPName: 'Name', wPIc: 'IC number', wPPhone: 'Phone', wPJob: 'Job', wPIncome: 'Monthly income (RM)', wAddParent: 'Add parent / guardian',
-      wNeed: 'Amount of help needed (RM)', wPurpose: 'Purpose (tell us what the help is for)', wDocs: 'Supporting documents', wDocsHint: "e.g. IC, parents' income slip, bank statement. PDF, JPG or PNG, up to {n} MB each, 3 files at most.",
+      wNeed: 'Amount of help needed (RM)', wPurpose: 'Purpose (tell us what the help is for)', wDocs: 'Bank statement', wDocsHint: 'Your latest bank statement. PDF, JPG or PNG, up to {n} MB each, 3 files at most.', wErrDocs: 'Attach your bank statement.',
       wDeclText: 'I hereby declare that all statements and information given above are true, and I understand that Universiti Pendidikan Sultan Idris (UPSI) has the right to reject and withdraw the fund assistance immediately if the information given is false or untrue.',
       wDeclTick: 'I agree to this declaration, and that MPP Inc may use my details to assess this application (Personal Data Protection Act 2010).', wSubmit: 'Submit application',
       add: 'Add', remove: 'Remove', total: 'Total', none: 'Nothing added yet.', next: 'Next', back: 'Back', stepOf: 'Step {n} of 7', kept: 'Your answers stay if you reload this page.',
@@ -33,7 +33,7 @@
       wDoneTitle: 'Application sent', wDoneSub: 'Thank you. The MPP welfare team will review your application and email you the decision.', wRef: 'Your reference number', wRefHint: 'We also emailed you a private link to follow your application.', wOpenStatus: 'View my application',
       wStatusTitle: 'My MPP4U application', wStatusSub: 'Follow your application and see the decision here.', wSubmitted: 'Submitted', wReview: 'MPP review', wDecision: 'Decision',
       wNew: 'Application received', wNewSub: 'The MPP welfare team will review your application. We email you when there is a decision.', wUnder: 'Being reviewed', wUnderSub: 'The MPP welfare team is reviewing your application.',
-      wApproved: 'Application approved', wApprovedAmt: 'Amount approved', wRejected: 'Application not approved', wNote: 'Note from MPP', wRequested: 'Amount requested', wDocsCount: 'Supporting documents', wFiles: '{n} file(s)',
+      wApproved: 'Application approved', wApprovedAmt: 'Amount approved', wRejected: 'Application not approved', wNote: 'Note from MPP', wRequested: 'Amount requested', wDocsCount: 'Bank statement', wFiles: '{n} file(s)',
       wDownload: 'Download my application (PDF)', wErrAmount: 'Enter the amount, like 500.00.', wLoading: 'Loading your application…', wFindTitle: 'Find your MPP4U application', wFindSub: 'Enter the reference number from your email and the email you used.', wFind: 'Find my application'
     },
     ms: {
@@ -54,7 +54,7 @@
       wExpense: 'Perbelanjaan', wAmountRm: 'Jumlah (RM)', wAddExpense: 'Tambah perbelanjaan',
       exp_food: 'Makanan', exp_transport: 'Pengangkutan', exp_rent: 'Sewa / yuran kolej', exp_phone: 'Telefon / internet', exp_study: 'Bahan pembelajaran', exp_other: 'Lain-lain perbelanjaan',
       wPName: 'Nama', wPIc: 'No. kad pengenalan', wPPhone: 'Telefon', wPJob: 'Pekerjaan', wPIncome: 'Pendapatan bulanan (RM)', wAddParent: 'Tambah ibu bapa / penjaga',
-      wNeed: 'Jumlah bantuan diperlukan (RM)', wPurpose: 'Tujuan (nyatakan kegunaan bantuan)', wDocs: 'Dokumen sokongan', wDocsHint: 'cth. kad pengenalan, slip gaji ibu bapa, penyata bank. PDF, JPG atau PNG, maksimum {n} MB setiap satu, paling banyak 3 fail.',
+      wNeed: 'Jumlah bantuan diperlukan (RM)', wPurpose: 'Tujuan (nyatakan kegunaan bantuan)', wDocs: 'Penyata bank', wDocsHint: 'Penyata bank terkini anda. PDF, JPG atau PNG, maksimum {n} MB setiap satu, paling banyak 3 fail.', wErrDocs: 'Sila lampirkan penyata bank anda.',
       wDeclText: 'Saya dengan ini mengaku segala kenyataan dan maklumat yang diberikan di atas adalah benar dan saya faham bahawa pihak Universiti Pendidikan Sultan Idris (UPSI) berhak menolak dan menarik balik bantuan tabung dengan serta-merta sekiranya maklumat yang diberikan di atas adalah palsu atau tidak benar.',
       wDeclTick: 'Saya bersetuju dengan akuan ini, dan membenarkan MPP Inc menggunakan butiran saya untuk menilai permohonan ini (Akta Perlindungan Data Peribadi 2010).', wSubmit: 'Hantar permohonan',
       add: 'Tambah', remove: 'Buang', total: 'Jumlah', none: 'Belum ada maklumat.', next: 'Seterusnya', back: 'Kembali', stepOf: 'Langkah {n} daripada 7', kept: 'Jawapan anda kekal jika halaman ini dimuat semula.',
@@ -63,7 +63,7 @@
       wDoneTitle: 'Permohonan dihantar', wDoneSub: 'Terima kasih. Pasukan kebajikan MPP akan menyemak permohonan anda dan menghantar keputusan melalui emel.', wRef: 'Nombor rujukan anda', wRefHint: 'Kami juga telah menghantar pautan peribadi untuk menyemak permohonan anda.', wOpenStatus: 'Lihat permohonan saya',
       wStatusTitle: 'Permohonan MPP4U saya', wStatusSub: 'Semak status dan keputusan permohonan anda di sini.', wSubmitted: 'Dihantar', wReview: 'Semakan MPP', wDecision: 'Keputusan',
       wNew: 'Permohonan diterima', wNewSub: 'Pasukan kebajikan MPP akan menyemak permohonan anda. Kami akan menghantar emel apabila ada keputusan.', wUnder: 'Sedang disemak', wUnderSub: 'Pasukan kebajikan MPP sedang menyemak permohonan anda.',
-      wApproved: 'Permohonan diluluskan', wApprovedAmt: 'Jumlah diluluskan', wRejected: 'Permohonan tidak diluluskan', wNote: 'Catatan MPP', wRequested: 'Jumlah dimohon', wDocsCount: 'Dokumen sokongan', wFiles: '{n} fail',
+      wApproved: 'Permohonan diluluskan', wApprovedAmt: 'Jumlah diluluskan', wRejected: 'Permohonan tidak diluluskan', wNote: 'Catatan MPP', wRequested: 'Jumlah dimohon', wDocsCount: 'Penyata bank', wFiles: '{n} fail',
       wDownload: 'Muat turun permohonan saya (PDF)', wErrAmount: 'Masukkan jumlah, contohnya 500.00.', wLoading: 'Memuatkan permohonan anda…', wFindTitle: 'Cari permohonan MPP4U anda', wFindSub: 'Masukkan nombor rujukan daripada emel anda dan emel yang digunakan.', wFind: 'Cari permohonan'
     }
   };
@@ -195,9 +195,9 @@
         section(4, listErr('expenses') + listBlock('expenses')),
         section(5, listErr('parents') + listBlock('parents')),
         section(6, '<div class="fields">' + fld('amount', 'wNeed', inp('amount', 'number', ' step="0.01" min="1" inputmode="decimal" placeholder="0.00"')) +
-          '<div class="field"><span class="lbl">' + esc(L('wDocs')) + ' <span class="opt">(' + esc(L('optional')) + ')</span></span><span class="hint">' + esc(Lf('wDocsHint', { n: MAXMB })) + '</span>' + fileChips +
-          (W.files.length < 3 ? '<div class="drop" data-wdrop="1">' + ic(I.up2, 22, '#0E7FA3') + '<label class="btn btn-line btn-sm" for="wf-docs">' + esc(L('chooseFile')) + '</label><span>' + esc(L('dropHere')) + '</span><input class="sr-only" id="wf-docs" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-wfile="1"></div>' : '') +
-          '<span class="err" role="alert"' + (W.err.docs ? '' : ' hidden') + '>' + esc(W.err.docs || '') + '</span></div>' +
+          '<div class="field"><span class="lbl" id="wf-docs-lbl">' + esc(L('wDocs')) + '</span><span class="hint">' + esc(Lf('wDocsHint', { n: MAXMB })) + '</span>' + fileChips +
+          (W.files.length < 3 ? '<div class="drop" data-wdrop="1">' + ic(I.up2, 22, '#0E7FA3') + '<label class="btn btn-line btn-sm" for="wf-docs">' + esc(L('chooseFile')) + '</label><span>' + esc(L('dropHere')) + '</span><input class="sr-only" id="wf-docs" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-wfile="1" aria-labelledby="wf-docs-lbl"' + (W.err.docs ? ' aria-invalid="true"' : '') + '></div>' : '') +
+          '<span class="err" role="alert"' + (W.err.docs ? ' tabindex="-1"' : ' hidden') + '>' + esc(W.err.docs || '') + '</span></div>' +
           fld('purpose', 'wPurpose', '<textarea id="wf-purpose" data-wf="purpose" rows="4" maxlength="1500"' + (W.err.purpose ? ' aria-invalid="true"' : '') + '>' + esc(W.v.purpose || '') + '</textarea>', { wide: true }) + '</div>'),
         section(7, '<p class="w-decl">' + esc(L('wDeclText')) + '</p><label class="check"><input type="checkbox" id="wf-declare" data-wf="declare"' + (W.v.declare ? ' checked' : '') + (W.err.declare ? ' aria-invalid="true"' : '') + '><span>' + esc(L('wDeclTick')) + '</span></label>' +
           '<span class="err" role="alert"' + (W.err.declare ? '' : ' hidden') + '>' + esc(W.err.declare || '') + '</span>')
@@ -214,7 +214,7 @@
       }
       if ((step == null || step === 3) && !W.lists.expenses.length) e.list_expenses = L('errNeedExpense');
       if ((step == null || step === 4) && !W.lists.parents.length) e.list_parents = L('errNeedParent');
-      if (step == null || step === 5) { if (!(parseFloat(v.amount) > 0)) e.amount = L('wErrAmount'); req('purpose'); }
+      if (step == null || step === 5) { if (!(parseFloat(v.amount) > 0)) e.amount = L('wErrAmount'); if (!W.files.length) e.docs = L('wErrDocs'); req('purpose'); }
       if ((step == null || step === 6) && !v.declare) e.declare = L('errTick');
       return e;
     }
@@ -249,7 +249,7 @@
       var e = validate(null); W.err = e;
       if (Object.keys(e).length) {
         W.status = 'error'; W.msg = L('errSummary');
-        if (phone()) { var order = [['name', 'matric', 'programme', 'semester', 'phone', 'email', 'address', 'friendName', 'friendPhone'], [], [], ['list_expenses'], ['list_parents'], ['amount', 'purpose'], ['declare']];
+        if (phone()) { var order = [['name', 'matric', 'programme', 'semester', 'phone', 'email', 'address', 'friendName', 'friendPhone'], [], [], ['list_expenses'], ['list_parents'], ['amount', 'docs', 'purpose'], ['declare']];
           for (var i = 0; i < order.length; i++) if (order[i].some(function (k) { return e[k]; })) { W.step = i; break; } }
         H.render(true); focusErr(); return;
       }
